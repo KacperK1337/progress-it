@@ -83,19 +83,34 @@ export function createTask(
 }
 
 /**
- * A fresh board with one empty bar per favourite, linked to it and in its saved color.
- * Stops early if the screen runs out of room even after rearranging.
+ * Brings the favourites back for a new day, leaving other bars alone:
+ * - a bar linked to a favourite stays where it is, emptied and in the favourite's saved color;
+ * - a favourite with no bar gets a new empty one linked to it (other bars may move to make room).
+ * Bars in `finishing` (playing the finish animation) aren't touched. A favourite whose name
+ * another bar already uses is skipped. Stops adding when the bar limit or the screen is full.
  */
-export function boardFromFavorites(
+export function restoreFavorites(
+  tasks: Task[],
   favorites: Favorite[],
   area: Rect,
+  finishing: ReadonlySet<string> = new Set(),
   rand: () => number = Math.random,
   makeId: () => string = () => crypto.randomUUID(),
   now: number = Date.now(),
-): Task[] {
-  let tasks: Task[] = [];
-  for (const fav of favorites.slice(0, MAX_BARS)) {
-    const placed = placeBar(fav, area, tasks, rand);
+): { tasks: Task[]; added: string[]; reset: string[] } {
+  const reset: string[] = [];
+  let board = tasks.map((t) => {
+    const fav = favorites.find((f) => f.id === t.favoriteId);
+    if (!fav || finishing.has(t.id)) return t;
+    reset.push(t.id);
+    return { ...t, done: 0, colorIndex: fav.colorIndex ?? t.colorIndex };
+  });
+
+  const added: string[] = [];
+  for (const fav of favorites) {
+    if (board.some((t) => t.favoriteId === fav.id) || titleError(fav.title, board)) continue;
+    if (board.length >= MAX_BARS) break;
+    const placed = placeBar(fav, area, board, rand);
     if (!placed) break;
     const fields = {
       title: fav.title,
@@ -104,9 +119,11 @@ export function boardFromFavorites(
       colorIndex: fav.colorIndex ?? pickColor(placed.tasks, rand),
       favoriteId: fav.id,
     };
-    tasks = [...placed.tasks, newTask(fields, placed.spot, makeId(), now)];
+    const task = newTask(fields, placed.spot, makeId(), now);
+    board = [...placed.tasks, task];
+    added.push(task.id);
   }
-  return tasks;
+  return { tasks: board, added, reset };
 }
 
 /** Lights one more segment. `completed` is true when this was the last one. */

@@ -222,6 +222,60 @@ describe('favourites', () => {
     expect(store.tasks[1].colorIndex).toBe(5);
   });
 
+  it('keeps other bars, empties favourite bars in place and only flies in new ones', async () => {
+    loadTasks.mockResolvedValue(
+      save(
+        [
+          task({ id: 'a', title: 'Taxes', done: 2 }),
+          task({ id: 'b', title: 'Gym', unit: 'times', segments: 3, done: 1, y: 500, favoriteId: 'f1' }),
+        ],
+        [
+          { id: 'f1', title: 'Gym', unit: 'times', segments: 3 },
+          { id: 'f2', title: 'Read', unit: 'hours', segments: 4 },
+        ],
+      ),
+    );
+    await store.load(AREA);
+    const spots = store.tasks.map((t) => [t.id, t.x, t.y]);
+
+    const { placed, total } = store.restoreFavorites(AREA);
+    expect([placed, total]).toEqual([2, 2]);
+    expect(store.tasks.map((t) => [t.title, t.done, t.favoriteId])).toEqual([
+      ['Taxes', 2, undefined],
+      ['Gym', 0, 'f1'],
+      ['Read', 0, 'f2'],
+    ]);
+    expect(store.tasks.slice(0, 2).map((t) => [t.id, t.x, t.y])).toEqual(spots);
+    expect([...store.fresh]).toEqual([store.tasks[2].id]);
+  });
+
+  it('keeps working on a bar that is not a favourite', async () => {
+    loadTasks.mockResolvedValue(save([task({ id: 'h' })], [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }]));
+    await store.load(AREA);
+    store.startWork('h');
+
+    store.restoreFavorites(AREA);
+    expect(store.working?.id).toBe('h');
+    vi.advanceTimersByTime(WORK_BLOCK_MS);
+    expect(find(store, 'h')?.done).toBe(1);
+  });
+
+  it('stops working on a favourite bar it empties', async () => {
+    loadTasks.mockResolvedValue(
+      save(
+        [task({ id: 'h', title: 'Gym', favoriteId: 'f1' })],
+        [{ id: 'f1', title: 'Gym', unit: 'hours', segments: 4 }],
+      ),
+    );
+    await store.load(AREA);
+    store.startWork('h');
+
+    store.restoreFavorites(AREA);
+    expect(store.working).toBeNull();
+    vi.advanceTimersByTime(WORK_BLOCK_MS);
+    expect(find(store, 'h')?.done).toBe(0);
+  });
+
   it('unlinks bars whose favourite was edited in settings', async () => {
     loadTasks.mockResolvedValue(
       save(

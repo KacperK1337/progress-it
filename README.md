@@ -41,8 +41,9 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 ### Favourites (daily routine)
 
 - Click **♥** on a bar to save it as a favourite (name, hours or times, and color).
-- Each morning, click **Restore favourites**: the board is cleared and all favourites come
-  back, empty and ready to go.
+- Each morning, click **Restore favourites**: favourite bars already on screen are emptied
+  in place and missing favourites come back, empty and ready to go. Your other bars stay
+  as they are.
 - **⚙ Settings → Manage favourites** lets you rename them, change their length, switch
   between hours and times, add new ones and remove old ones.
 

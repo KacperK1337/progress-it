@@ -2,7 +2,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { toggleFavorite, unlinkChanged } from './favorites';
 import { ipc } from './ipc';
 import { reflow } from './layout';
-import { boardFromFavorites, createTask, fillOne, undoOne, type CreateError } from './tasks';
+import { createTask, fillOne, restoreFavorites, undoOne, type CreateError } from './tasks';
 import { blockMs, remainingMs } from './work';
 import { MAX_BARS, SAVE_VERSION, TITLE_MAX, type Favorite, type NewTaskInput, type Rect, type Task } from './types';
 
@@ -89,17 +89,21 @@ export class TaskStore {
     this.#scheduleSave();
   }
 
-  /** Clears the board and puts every favourite back with no progress. */
+  /** Empties the favourite bars on screen and adds the missing ones. Other bars stay as they are. */
   restoreFavorites(area: Rect): { placed: number; total: number } {
-    // Restored bars all start idle.
-    this.stopWork();
-    const board = boardFromFavorites($state.snapshot(this.favorites), area);
-    this.celebrating.clear();
+    const { tasks, added, reset } = restoreFavorites(
+      $state.snapshot(this.tasks),
+      $state.snapshot(this.favorites),
+      area,
+      this.celebrating,
+    );
+    // An emptied bar starts idle; work on any other bar goes on.
+    if (this.working && reset.includes(this.working.id)) this.stopWork();
     this.fresh.clear();
-    for (const t of board) this.fresh.add(t.id);
-    this.tasks = board;
+    for (const id of added) this.fresh.add(id);
+    this.tasks = tasks;
     this.#scheduleSave();
-    return { placed: board.length, total: this.favorites.length };
+    return { placed: reset.length + added.length, total: this.favorites.length };
   }
 
   /** Heart button on a bar. Returns false when the favourites list is full. */

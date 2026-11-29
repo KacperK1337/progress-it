@@ -130,8 +130,8 @@
       <span class="count">{rows.length} / {MAX_FAVORITES}</span>
     </div>
     <p class="info">
-      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to clear the board
-      and get all of them back, fresh.
+      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of them
+      back, fresh. Your other bars stay as they are.
     </p>
 
     <div class="list" bind:this={list}>

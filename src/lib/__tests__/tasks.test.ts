@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barRect, BAR_SPACING, inflate, intersects } from '../layout';
-import { boardFromFavorites, createTask, fillOne, placeBar, titleError, undoOne } from '../tasks';
+import { createTask, fillOne, placeBar, restoreFavorites, titleError, undoOne } from '../tasks';
 import { formatProgress, MAX_BARS, toSegments, type Favorite, type Rect, type Task } from '../types';
 
 const AREA: Rect = { x: 0, y: 0, w: 1440, h: 900 };
@@ -111,20 +111,22 @@ describe('placeBar', () => {
   });
 });
 
-describe('boardFromFavorites', () => {
+describe('restoreFavorites', () => {
   it('makes an empty linked bar per favourite with different colors', () => {
     const favs: Favorite[] = [
       { id: 'f1', title: 'Gym', unit: 'times', segments: 3 },
       { id: 'f2', title: 'Learn Java', unit: 'hours', segments: 8 },
     ];
     let n = 0;
-    const board = boardFromFavorites(favs, AREA, Math.random, () => `t${n++}`);
-    expect(board.map((t) => [t.title, t.done, t.favoriteId])).toEqual([
+    const r = restoreFavorites([], favs, AREA, new Set(), Math.random, () => `t${n++}`);
+    expect(r.tasks.map((t) => [t.title, t.done, t.favoriteId])).toEqual([
       ['Gym', 0, 'f1'],
       ['Learn Java', 0, 'f2'],
     ]);
-    expect(board[0].colorIndex).not.toBe(board[1].colorIndex);
-    noOverlaps(board);
+    expect(r.added).toEqual(['t0', 't1']);
+    expect(r.reset).toEqual([]);
+    expect(r.tasks[0].colorIndex).not.toBe(r.tasks[1].colorIndex);
+    noOverlaps(r.tasks);
   });
 
   it("uses each favourite's saved color", () => {
@@ -133,7 +135,58 @@ describe('boardFromFavorites', () => {
       { id: 'f2', title: 'Read', unit: 'times', segments: 2, colorIndex: 4 },
       { id: 'f3', title: 'Walk', unit: 'times', segments: 2, colorIndex: 11 },
     ];
-    expect(boardFromFavorites(favs, AREA).map((t) => t.colorIndex)).toEqual([4, 4, 11]);
+    expect(restoreFavorites([], favs, AREA).tasks.map((t) => t.colorIndex)).toEqual([4, 4, 11]);
+  });
+
+  it('keeps bars that are not favourites as they are', () => {
+    const other = make({ id: 'a', title: 'Taxes', done: 2, x: 100, y: 300 });
+    const r = restoreFavorites([other], [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
+    expect(r.tasks[0]).toEqual(other);
+    expect(r.tasks.map((t) => t.title)).toEqual(['Taxes', 'Gym']);
+    noOverlaps(r.tasks);
+  });
+
+  it('empties favourite bars in place instead of adding them again', () => {
+    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 1, favoriteId: 'f1' });
+    const favs: Favorite[] = [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 7 }];
+    const r = restoreFavorites([gym], favs, AREA);
+    expect(r.tasks).toEqual([{ ...gym, done: 0, colorIndex: 7 }]);
+    expect(r.reset).toEqual(['a']);
+    expect(r.added).toEqual([]);
+  });
+
+  it('keeps the bar color when the favourite has none saved', () => {
+    const gym = make({ id: 'a', title: 'Gym', done: 1, colorIndex: 3, favoriteId: 'f1' });
+    const r = restoreFavorites([gym], [{ id: 'f1', title: 'Gym', unit: 'hours', segments: 4 }], AREA);
+    expect(r.tasks[0].colorIndex).toBe(3);
+  });
+
+  it('skips a favourite whose name another bar uses, leaving that bar alone', () => {
+    const gym = make({ id: 'a', title: 'gym', done: 1 });
+    const r = restoreFavorites([gym], [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
+    expect(r.tasks).toEqual([gym]);
+    expect(r.added).toEqual([]);
+  });
+
+  it('leaves finishing bars alone', () => {
+    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 3, favoriteId: 'f1' });
+    const favs: Favorite[] = [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }];
+    const r = restoreFavorites([gym], favs, AREA, new Set(['a']));
+    expect(r.tasks).toEqual([gym]);
+    expect(r.reset).toEqual([]);
+    expect(r.added).toEqual([]);
+  });
+
+  it('stops adding at the bar limit', () => {
+    const others = Array.from({ length: MAX_BARS - 1 }, (_, i) => make({ id: `b${i}`, title: `Task ${i}` }));
+    const favs: Favorite[] = [
+      { id: 'f1', title: 'Gym', unit: 'times', segments: 1 },
+      { id: 'f2', title: 'Read', unit: 'times', segments: 1 },
+    ];
+    const r = restoreFavorites(others, favs, AREA);
+    expect(r.tasks).toHaveLength(MAX_BARS);
+    expect(r.tasks.at(-1)?.favoriteId).toBe('f1');
+    expect(r.added).toHaveLength(1);
   });
 });
 
