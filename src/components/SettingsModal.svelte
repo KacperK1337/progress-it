@@ -201,17 +201,14 @@
 
     <button type="button" class="add" disabled={full} onclick={addRow}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      {#if overLimit}
-        Over the limit of {MAX_ITEMS} favourites and bars. Remove one to save
-      {:else if full}
-        {MAX_ITEMS} favourites and bars is the limit
-      {:else}
-        Add favourite
-      {/if}
+      {full ? `${MAX_ITEMS} favourites and bars is the limit` : 'Add favourite'}
     </button>
   </section>
 
   <div class="actions">
+    {#if overLimit}
+      <p class="error limit" role="alert">Over the limit of {MAX_ITEMS}. Remove a favourite or a bar.</p>
+    {/if}
     <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
     <button type="submit" class="save" disabled={!canSave}>Save</button>
   </div>
@@ -464,6 +461,12 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  /* Why Save is off; sits on the left, buttons stay on the right. */
+  .limit {
+    margin: 0 auto 0 0;
+    align-self: center;
   }
 
   .actions button {

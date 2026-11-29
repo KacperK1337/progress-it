@@ -43,7 +43,7 @@ describe('toSegments', () => {
 function board(n: number, area: Rect = AREA): Task[] {
   let tasks: Task[] = [];
   for (let i = 0; i < n; i++) {
-    const r = createTask({ title: `Task ${i}`, unit: 'times', amount: 2, colorIndex: 0 }, area, tasks);
+    const r = createTask({ title: `Task ${i}`, unit: 'times', amount: 2, colorIndex: 0 }, area, tasks, []);
     if (!('task' in r)) throw new Error(`bar ${i} failed: ${r.error}`);
     tasks = r.tasks;
   }
@@ -60,7 +60,7 @@ function noOverlaps(tasks: Task[]) {
 
 describe('createTask', () => {
   it('builds a task at a free spot', () => {
-    const r = createTask({ title: '  Learn Rust  ', unit: 'hours', amount: 2.5, colorIndex: 3 }, AREA, []);
+    const r = createTask({ title: '  Learn Rust  ', unit: 'hours', amount: 2.5, colorIndex: 3 }, AREA, [], []);
     expect('task' in r && r.task).toMatchObject({
       title: 'Learn Rust',
       unit: 'hours',
@@ -71,37 +71,44 @@ describe('createTask', () => {
   });
 
   it('rejects an empty title', () => {
-    expect(createTask({ title: '   ', unit: 'times', amount: 3, colorIndex: 0 }, AREA, [])).toEqual({ error: 'empty' });
+    expect(createTask({ title: '   ', unit: 'times', amount: 3, colorIndex: 0 }, AREA, [], [])).toEqual({
+      error: 'empty',
+    });
   });
 
   it('rejects a name already on screen, ignoring case and spaces', () => {
-    const r = createTask({ title: ' read BOOK ', unit: 'times', amount: 3, colorIndex: 0 }, AREA, [
-      make({ title: 'Read book' }),
-    ]);
+    const r = createTask(
+      { title: ' read BOOK ', unit: 'times', amount: 3, colorIndex: 0 },
+      AREA,
+      [make({ title: 'Read book' })],
+      [],
+    );
     expect(r).toEqual({ error: 'taken' });
     expect(titleError('Other', [make({ title: 'Read book' })])).toBeNull();
   });
 
   it('rejects when there is no room', () => {
     const tiny: Rect = { x: 0, y: 0, w: 200, h: 100 };
-    expect(createTask({ title: 'x', unit: 'times', amount: 3, colorIndex: 0 }, tiny, [])).toEqual({ error: 'room' });
+    expect(createTask({ title: 'x', unit: 'times', amount: 3, colorIndex: 0 }, tiny, [], [])).toEqual({
+      error: 'room',
+    });
   });
 
   it('cuts names to 30 characters', () => {
-    const r = createTask({ title: 'x'.repeat(45), unit: 'times', amount: 2, colorIndex: 0 }, AREA, []);
+    const r = createTask({ title: 'x'.repeat(45), unit: 'times', amount: 2, colorIndex: 0 }, AREA, [], []);
     expect('task' in r && r.task.title).toBe('x'.repeat(30));
   });
 
   it('allows at most 20 bars, rearranging bars when the screen gets crowded', () => {
     let tasks: Task[] = [];
     for (let i = 0; i < MAX_BARS; i++) {
-      const r = createTask({ title: `Task ${i}`, unit: 'hours', amount: 1 + (i % 4), colorIndex: 0 }, AREA, tasks);
+      const r = createTask({ title: `Task ${i}`, unit: 'hours', amount: 1 + (i % 4), colorIndex: 0 }, AREA, tasks, []);
       if (!('task' in r)) throw new Error(`bar ${i} failed: ${r.error}`);
       tasks = r.tasks;
     }
     expect(tasks).toHaveLength(MAX_BARS);
     noOverlaps(tasks);
-    expect(createTask({ title: 'One more', unit: 'times', amount: 1, colorIndex: 0 }, AREA, tasks)).toEqual({
+    expect(createTask({ title: 'One more', unit: 'times', amount: 1, colorIndex: 0 }, AREA, tasks, [])).toEqual({
       error: 'full',
     });
   });
@@ -221,7 +228,7 @@ describe('restoreFavorites', () => {
   });
 
   it('stops adding when the screen is full', () => {
-    const small: Rect = { x: 0, y: 0, w: 700, h: 260 };
+    const small: Rect = { x: 0, y: 0, w: 1440, h: 300 };
     const others = board(2, small);
     const favs: Favorite[] = Array.from({ length: 6 }, (_, i) => ({
       id: `f${i}`,
@@ -230,6 +237,7 @@ describe('restoreFavorites', () => {
       segments: 16,
     }));
     const r = restoreFavorites(others, favs, small);
+    expect(r.added.length).toBeGreaterThan(0);
     expect(r.added.length).toBeLessThan(favs.length);
     expect(r.tasks).toHaveLength(others.length + r.added.length);
     noOverlaps(r.tasks);

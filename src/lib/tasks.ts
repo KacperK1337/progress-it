@@ -68,7 +68,7 @@ export function createTask(
   input: NewTaskInput,
   area: Rect,
   existing: Task[],
-  favorites: Favorite[] = [],
+  favorites: Favorite[],
   rand: () => number = Math.random,
   id: string = crypto.randomUUID(),
   now: number = Date.now(),

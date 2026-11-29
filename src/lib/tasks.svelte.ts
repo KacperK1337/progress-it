@@ -91,7 +91,7 @@ export class TaskStore {
     this.#scheduleSave();
   }
 
-  /** Empties the favourite bars on screen and adds the missing ones. Other bars stay as they are. */
+  /** Empties the favourite bars on screen and adds the missing ones. Other bars keep their progress. */
   restoreFavorites(area: Rect): { placed: number; total: number } {
     const { tasks, added, reset } = restoreFavorites(
       $state.snapshot(this.tasks),

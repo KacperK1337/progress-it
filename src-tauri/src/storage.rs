@@ -6,8 +6,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 pub const SAVE_VERSION: u32 = 2;
-/// Most bars on screen, and most favourites. Mirrors `MAX_BARS` / `MAX_FAVORITES` in
-/// src/lib/types.ts; change both together.
+/// Most bars on screen, and most favourites. Mirrors `MAX_ITEMS` in src/lib/types.ts;
+/// change both together.
 pub const MAX_ITEMS: usize = 20;
 /// Longest bar. Mirrors the widest `LIMITS` entry in src/lib/types.ts (8 h at one
 /// segment per half hour); change both together.
