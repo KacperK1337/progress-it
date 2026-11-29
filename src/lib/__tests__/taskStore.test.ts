@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskStore } from '../tasks.svelte';
-import { MAX_BARS, TITLE_MAX, type SaveFile, type Task } from '../types';
+import { MAX_BARS, MAX_ITEMS, TITLE_MAX, type SaveFile, type Task } from '../types';
 import { WORK_BLOCK_MS } from '../work';
 
 const loadTasks = vi.fn<() => Promise<SaveFile>>();
@@ -274,6 +274,39 @@ describe('favourites', () => {
     expect(store.working).toBeNull();
     vi.advanceTimersByTime(WORK_BLOCK_MS);
     expect(find(store, 'h')?.done).toBe(0);
+  });
+
+  it('lets a finishing favourite bar finish', async () => {
+    loadTasks.mockResolvedValue(
+      save(
+        [task({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, favoriteId: 'f1' })],
+        [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }],
+      ),
+    );
+    await store.load(AREA);
+    store.fill('a');
+
+    store.restoreFavorites(AREA);
+    expect(store.celebrating.has('a')).toBe(true);
+    expect(store.tasks.map((t) => [t.id, t.done])).toEqual([['a', 3]]);
+  });
+
+  it('shares the limit between favourites and other bars', async () => {
+    const favorites = Array.from({ length: 10 }, (_, i) => ({
+      id: `f${i}`,
+      title: `Fav ${i}`,
+      unit: 'times' as const,
+      segments: 2,
+    }));
+    loadTasks.mockResolvedValue(save([task({ id: 'a', title: 'Fav 0', favoriteId: 'f0' })], favorites));
+    await store.load(AREA);
+    expect(store.used).toBe(10);
+
+    for (let i = 0; i < 10; i++) {
+      expect(store.add({ title: `Task ${i}`, unit: 'times', amount: 1, colorIndex: 0 }, AREA)).toBeNull();
+    }
+    expect(store.used).toBe(MAX_ITEMS);
+    expect(store.add({ title: 'One more', unit: 'times', amount: 1, colorIndex: 0 }, AREA)).toBe('full');
   });
 
   it('unlinks bars whose favourite was edited in settings', async () => {

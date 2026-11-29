@@ -1,8 +1,13 @@
 // Pure favourites logic. Bars link to a favourite through `task.favoriteId`.
-import { MAX_FAVORITES, sameName, type Favorite, type Task } from './types';
+import { MAX_FAVORITES, MAX_ITEMS, sameName, type Favorite, type Task } from './types';
 
 export function isFavorited(task: Pick<Task, 'favoriteId'>, favorites: Favorite[]): boolean {
   return !!task.favoriteId && favorites.some((f) => f.id === task.favoriteId);
+}
+
+/** Places taken in the shared `MAX_ITEMS` limit: every favourite, plus every bar that isn't one. */
+export function usedItems(tasks: Pick<Task, 'favoriteId'>[], favorites: Favorite[]): number {
+  return favorites.length + tasks.filter((t) => !isFavorited(t, favorites)).length;
 }
 
 export function unlink(task: Task): Task {
@@ -55,6 +60,16 @@ export function unlinkChanged(tasks: Task[], before: Favorite[], after: Favorite
     const now = after.find((f) => f.id === t.favoriteId);
     return old && now && sameFavorite(old, now) ? t : unlink(t);
   });
+}
+
+/**
+ * The shared limit if the settings list goes from `before` to `after`. Saving unlinks bars of
+ * edited or removed favourites, so those count as other bars then. `over`: the save would go
+ * past `MAX_ITEMS` and use more places than now (older saves can already be over the limit).
+ */
+export function itemsAfterEdit(tasks: Task[], before: Favorite[], after: Favorite[]): { used: number; over: boolean } {
+  const used = usedItems(unlinkChanged(tasks, before, after), after);
+  return { used, over: used > MAX_ITEMS && used > usedItems(tasks, before) };
 }
 
 export type FavoriteFieldError = 'empty' | 'taken';

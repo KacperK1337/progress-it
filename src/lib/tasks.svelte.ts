@@ -1,5 +1,5 @@
 import { SvelteSet } from 'svelte/reactivity';
-import { toggleFavorite, unlinkChanged } from './favorites';
+import { toggleFavorite, unlinkChanged, usedItems } from './favorites';
 import { ipc } from './ipc';
 import { reflow } from './layout';
 import { createTask, fillOne, restoreFavorites, undoOne, type CreateError } from './tasks';
@@ -11,6 +11,8 @@ const SAVE_DELAY_MS = 300;
 export class TaskStore {
   tasks = $state<Task[]>([]);
   favorites = $state<Favorite[]>([]);
+  /** Places taken in the shared `MAX_ITEMS` limit of favourites and bars. */
+  used = $derived(usedItems(this.tasks, this.favorites));
   /** Bars playing the finish animation. They can't be clicked any more. */
   celebrating = new SvelteSet<string>();
   /** Bars just created, so they fly in from the Add button. */
@@ -46,7 +48,7 @@ export class TaskStore {
 
   /** Adds a bar; other bars may move to make room. Returns the reason on failure. */
   add(input: NewTaskInput, area: Rect): CreateError | null {
-    const result = createTask(input, area, this.tasks);
+    const result = createTask(input, area, this.tasks, this.favorites);
     if ('error' in result) return result.error;
     this.tasks = result.tasks;
     this.fresh.clear();

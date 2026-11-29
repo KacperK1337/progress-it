@@ -1,18 +1,20 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { favoriteErrors } from '../lib/favorites';
+  import { favoriteErrors, itemsAfterEdit } from '../lib/favorites';
   import { pickColor } from '../lib/palette';
   import { popIn, popOut } from '../lib/transitions';
   import {
     formatAmount,
     LIMITS,
     MAX_FAVORITES,
+    MAX_ITEMS,
     segmentsToAmount,
     TITLE_MAX,
     toSegments,
     type Favorite,
     type Point,
+    type Task,
     type Unit,
   } from '../lib/types';
   import TypeToggle from './TypeToggle.svelte';
@@ -20,12 +22,15 @@
   let {
     origin,
     favorites,
+    tasks,
     onsave,
     oncancel,
   }: {
     /** Center of the screen; the card is placed here. */
     origin: Point;
     favorites: Favorite[];
+    /** Bars on screen. They share the `MAX_ITEMS` limit with favourites. */
+    tasks: Task[];
     onsave: (favorites: Favorite[]) => void;
     oncancel: () => void;
   } = $props();
@@ -66,8 +71,12 @@
   // Compare in the same shape, so key order or untouched rows never count as a change.
   const original = $derived(JSON.stringify(favorites.map((f) => toFavorite(toRow(f)))));
   const changed = $derived(JSON.stringify(result) !== original);
-  const canSave = $derived(changed && errors.size === 0);
-  const full = $derived(rows.length >= MAX_FAVORITES);
+  // Favourites share a limit with the other bars on screen.
+  const { used, over: overLimit } = $derived(itemsAfterEdit(tasks, favorites, result));
+  const canSave = $derived(changed && errors.size === 0 && !overLimit);
+  const full = $derived(rows.length >= MAX_FAVORITES || used >= MAX_ITEMS);
+  // How many favourites fit next to the bars on screen that aren't favourites.
+  const room = $derived(Math.max(0, Math.min(MAX_FAVORITES, MAX_ITEMS - (used - rows.length))));
 
   async function addRow() {
     if (full) return;
@@ -127,11 +136,11 @@
   <section>
     <div class="section-head">
       <h3>Manage favourites</h3>
-      <span class="count">{rows.length} / {MAX_FAVORITES}</span>
+      <span class="count">{rows.length} / {room}</span>
     </div>
     <p class="info">
-      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of them
-      back, fresh. Your other bars stay as they are.
+      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of
+      them back, fresh. Your other bars keep their progress. Favourites and other bars share a limit of {MAX_ITEMS}.
     </p>
 
     <div class="list" bind:this={list}>
@@ -192,7 +201,13 @@
 
     <button type="button" class="add" disabled={full} onclick={addRow}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      {full ? `${MAX_FAVORITES} favourites is the limit` : 'Add favourite'}
+      {#if overLimit}
+        Over the limit of {MAX_ITEMS} favourites and bars. Remove one to save
+      {:else if full}
+        {MAX_ITEMS} favourites and bars is the limit
+      {:else}
+        Add favourite
+      {/if}
     </button>
   </section>
 

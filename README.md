@@ -17,7 +17,7 @@ Click **Add new** in the toolbar at the top of your screen, type a task name and
 
 Press **Add** and the bar lands somewhere free on your desktop. The longer the task, the
 longer the bar. Names are up to 30 characters and must be different from bars already on
-screen. You can have up to 20 bars.
+screen. Bars and favourites share a limit of 20 (see Favourites).
 
 When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 
@@ -42,8 +42,10 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 
 - Click **♥** on a bar to save it as a favourite (name, hours or times, and color).
 - Each morning, click **Restore favourites**: favourite bars already on screen are emptied
-  in place and missing favourites come back, empty and ready to go. Your other bars stay
-  as they are.
+  in place and missing favourites come back, empty and ready to go. Your other bars keep
+  their progress (they may move to make room).
+- Favourites and bars share a limit of 20: each favourite takes one place (its bar on screen
+  too), and each other bar takes one. With 10 favourites you can add 10 other bars.
 - **⚙ Settings → Manage favourites** lets you rename them, change their length, switch
   between hours and times, add new ones and remove old ones.
 

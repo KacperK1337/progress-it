@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Point } from '../lib/types';
+  import { MAX_ITEMS, type Point } from '../lib/types';
 
   let {
     x,
@@ -54,7 +54,7 @@
     type="button"
     class="primary"
     disabled={!canAdd}
-    title={canAdd ? undefined : '20 bars is the limit'}
+    title={canAdd ? undefined : `${MAX_ITEMS} bars and favourites is the limit`}
     onclick={onadd}
   >
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>

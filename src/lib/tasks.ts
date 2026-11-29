@@ -1,8 +1,10 @@
 // Pure task logic. The reactive store in tasks.svelte.ts wraps these.
+import { usedItems } from './favorites';
 import { barSize, blockedRects, findFreeSpot, packBars, type BarSpec } from './layout';
 import { pickColor } from './palette';
 import {
   MAX_BARS,
+  MAX_ITEMS,
   sameName,
   toSegments,
   TITLE_MAX,
@@ -59,12 +61,14 @@ function newTask(
 
 /**
  * Adds a new bar to `existing`. Returns the new bar and the full list (other bars may
- * have moved to make room), or the reason it can't be added.
+ * have moved to make room), or the reason it can't be added. `favorites` count towards
+ * the shared `MAX_ITEMS` limit.
  */
 export function createTask(
   input: NewTaskInput,
   area: Rect,
   existing: Task[],
+  favorites: Favorite[] = [],
   rand: () => number = Math.random,
   id: string = crypto.randomUUID(),
   now: number = Date.now(),
@@ -72,7 +76,7 @@ export function createTask(
   const title = input.title.trim().slice(0, TITLE_MAX);
   const nameError = titleError(title, existing);
   if (nameError) return { error: nameError };
-  if (existing.length >= MAX_BARS) return { error: 'full' };
+  if (usedItems(existing, favorites) >= MAX_ITEMS) return { error: 'full' };
 
   const segments = toSegments(input.unit, input.amount);
   const placed = placeBar({ title, unit: input.unit, segments }, area, existing, rand);

@@ -67,6 +67,11 @@ export const TITLE_MAX = 30;
 export const MAX_BARS = 20;
 /** Most favourites. */
 export const MAX_FAVORITES = 20;
+/**
+ * Favourites and bars share this limit: each favourite takes one place (its bar on screen
+ * too), and each bar that isn't a favourite takes one. See `usedItems`.
+ */
+export const MAX_ITEMS = 20;
 
 /** Names are compared trimmed and case-insensitive: "Gym " and "gym" are the same. */
 export function sameName(a: string, b: string): boolean {
