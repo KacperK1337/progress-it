@@ -1,8 +1,8 @@
 import { SvelteSet } from 'svelte/reactivity';
-import { toggleFavorite, unlinkChanged, usedItems } from './favorites';
+import { toggleFavorite, usedItems } from './favorites';
 import { ipc } from './ipc';
 import { reflow } from './layout';
-import { createTask, fillOne, restoreFavorites, undoOne, type CreateError } from './tasks';
+import { applyFavoriteEdits, createTask, fillOne, restoreFavorites, undoOne, type CreateError } from './tasks';
 import { blockMs, remainingMs } from './work';
 import { MAX_BARS, SAVE_VERSION, TITLE_MAX, type Favorite, type NewTaskInput, type Rect, type Task } from './types';
 
@@ -120,11 +120,28 @@ export class TaskStore {
     return true;
   }
 
-  /** Saves the list from the settings modal. Bars linked to changed favourites get unlinked. */
-  saveFavorites(next: Favorite[]) {
-    this.tasks = unlinkChanged($state.snapshot(this.tasks), $state.snapshot(this.favorites), next);
+  /**
+   * Saves the list from the settings modal. Bars of edited favourites are added again, empty;
+   * bars of removed ones stay as normal bars. Returns how many edited bars didn't fit back.
+   */
+  saveFavorites(next: Favorite[], area: Rect): number {
+    const { tasks, added, removed } = applyFavoriteEdits(
+      $state.snapshot(this.tasks),
+      $state.snapshot(this.favorites),
+      next,
+      area,
+      this.celebrating,
+    );
+    // A bar that is added again starts idle.
+    if (this.working && removed.includes(this.working.id)) this.stopWork();
+    if (added.length) {
+      this.fresh.clear();
+      for (const id of added) this.fresh.add(id);
+    }
+    this.tasks = tasks;
     this.favorites = next;
     this.#scheduleSave();
+    return removed.length - added.length;
   }
 
   /** Starts a focus block on an hours bar, if nothing else is being worked on. */

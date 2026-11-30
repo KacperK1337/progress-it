@@ -309,10 +309,13 @@ describe('favourites', () => {
     expect(store.add({ title: 'One more', unit: 'times', amount: 1, colorIndex: 0 }, AREA)).toBe('full');
   });
 
-  it('unlinks bars whose favourite was edited in settings', async () => {
+  it('replaces bars of edited favourites and keeps bars of removed ones', async () => {
     loadTasks.mockResolvedValue(
       save(
-        [task({ id: 'a', title: 'Gym', favoriteId: 'f1' }), task({ id: 'b', title: 'Read', favoriteId: 'f2' })],
+        [
+          task({ id: 'a', title: 'Gym', done: 2, colorIndex: 4, favoriteId: 'f1' }),
+          task({ id: 'b', title: 'Read', done: 1, y: 500, favoriteId: 'f2' }),
+        ],
         [
           { id: 'f1', title: 'Gym', unit: 'hours', segments: 4 },
           { id: 'f2', title: 'Read', unit: 'hours', segments: 4 },
@@ -321,9 +324,43 @@ describe('favourites', () => {
     );
     await store.load(AREA);
 
-    store.saveFavorites([{ id: 'f1', title: 'Gym', unit: 'hours', segments: 6 }]);
+    expect(store.saveFavorites([{ id: 'f1', title: 'Gym', unit: 'hours', segments: 6 }], AREA)).toBe(0);
 
-    expect(store.tasks.map((t) => t.favoriteId)).toEqual([undefined, undefined]);
-    expect(store.tasks.map((t) => t.title)).toEqual(['Gym', 'Read']);
+    expect(find(store, 'a')).toBeUndefined();
+    expect(store.tasks.map((t) => [t.title, t.segments, t.done, t.colorIndex, t.favoriteId])).toEqual([
+      ['Read', 4, 1, 0, undefined],
+      ['Gym', 6, 0, 4, 'f1'],
+    ]);
+    expect([...store.fresh]).toEqual([store.tasks[1].id]);
+    expect(store.favorites).toEqual([{ id: 'f1', title: 'Gym', unit: 'hours', segments: 6 }]);
+  });
+
+  it('stops working on a bar whose favourite was edited', async () => {
+    loadTasks.mockResolvedValue(
+      save(
+        [task({ id: 'h', title: 'Gym', favoriteId: 'f1' })],
+        [{ id: 'f1', title: 'Gym', unit: 'hours', segments: 4 }],
+      ),
+    );
+    await store.load(AREA);
+    store.startWork('h');
+
+    store.saveFavorites([{ id: 'f1', title: 'Gym', unit: 'times', segments: 4 }], AREA);
+    expect(store.working).toBeNull();
+    expect(store.tasks.map((t) => [t.unit, t.done])).toEqual([['times', 0]]);
+  });
+
+  it('keeps working when a favourite edit does not touch the worked-on bar', async () => {
+    loadTasks.mockResolvedValue(
+      save(
+        [task({ id: 'h', title: 'Taxes' }), task({ id: 'g', title: 'Gym', y: 500, favoriteId: 'f1' })],
+        [{ id: 'f1', title: 'Gym', unit: 'hours', segments: 4 }],
+      ),
+    );
+    await store.load(AREA);
+    store.startWork('h');
+
+    store.saveFavorites([{ id: 'f1', title: 'Gym', unit: 'hours', segments: 6 }], AREA);
+    expect(store.working?.id).toBe('h');
   });
 });

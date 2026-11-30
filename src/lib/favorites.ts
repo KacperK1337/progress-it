@@ -45,41 +45,42 @@ export function toggleFavorite(
   return { favorites: [...favorites, fav], task: { ...task, favoriteId: fav.id } };
 }
 
-function sameFavorite(a: Favorite, b: Favorite): boolean {
+/** Same name, type and length. Color doesn't count: Settings can't change it. */
+export function sameFavorite(a: Favorite, b: Favorite): boolean {
   return a.title === b.title && a.unit === b.unit && a.segments === b.segments;
 }
 
 /**
- * After the favourites list was edited: bars linked to a favourite that was removed or
- * changed keep their name and size, but lose the link (their heart goes empty).
- */
-export function unlinkChanged(tasks: Task[], before: Favorite[], after: Favorite[]): Task[] {
-  return tasks.map((t) => {
-    if (!t.favoriteId) return t;
-    const old = before.find((f) => f.id === t.favoriteId);
-    const now = after.find((f) => f.id === t.favoriteId);
-    return old && now && sameFavorite(old, now) ? t : unlink(t);
-  });
-}
-
-/**
- * The shared limit if the settings list goes from `before` to `after`. Saving unlinks bars of
- * edited or removed favourites, so those count as other bars then. `over`: the save would go
+ * The shared limit if the settings list goes from `before` to `after`. Bars of removed
+ * favourites stay as other bars; bars of edited ones stay linked. `over`: the save would go
  * past `MAX_ITEMS` and use more places than now (older saves can already be over the limit).
  */
 export function itemsAfterEdit(tasks: Task[], before: Favorite[], after: Favorite[]): { used: number; over: boolean } {
-  const used = usedItems(unlinkChanged(tasks, before, after), after);
+  const used = usedItems(tasks, after);
   return { used, over: used > MAX_ITEMS && used > usedItems(tasks, before) };
 }
 
 export type FavoriteFieldError = 'empty' | 'taken';
 
-/** Problems with each favourite's name, by favourite id. Empty map = all good. */
-export function favoriteErrors(favorites: Pick<Favorite, 'id' | 'title'>[]): Map<string, FavoriteFieldError> {
+/**
+ * Problems with each favourite's name, by favourite id. Empty map = all good.
+ * Names are unique across favourites and bars: a new or renamed favourite can't take the name
+ * of a bar that stays on screen after saving (one not linked to a favourite in the list).
+ */
+export function favoriteErrors(
+  favorites: Pick<Favorite, 'id' | 'title'>[],
+  tasks: Pick<Task, 'title' | 'favoriteId'>[] = [],
+  before: Pick<Favorite, 'id' | 'title'>[] = [],
+): Map<string, FavoriteFieldError> {
   const errors = new Map<string, FavoriteFieldError>();
+  const ids = new Set(favorites.map((f) => f.id));
+  const staying = tasks.filter((t) => !t.favoriteId || !ids.has(t.favoriteId));
   favorites.forEach((f, i) => {
+    const old = before.find((b) => b.id === f.id);
+    const renamed = !old || !sameName(old.title, f.title);
     if (!f.title.trim()) errors.set(f.id, 'empty');
     else if (favorites.slice(0, i).some((other) => sameName(other.title, f.title))) errors.set(f.id, 'taken');
+    else if (renamed && staying.some((t) => sameName(t.title, f.title))) errors.set(f.id, 'taken');
   });
   return errors;
 }

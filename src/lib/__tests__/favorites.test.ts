@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { favoriteErrors, isFavorited, itemsAfterEdit, toggleFavorite, unlinkChanged, usedItems } from '../favorites';
+import { favoriteErrors, isFavorited, itemsAfterEdit, toggleFavorite, usedItems } from '../favorites';
 import { MAX_FAVORITES, MAX_ITEMS, type Favorite, type Task } from '../types';
 
 function task(overrides: Partial<Task> = {}): Task {
@@ -56,23 +56,6 @@ describe('toggleFavorite', () => {
   });
 });
 
-describe('unlinkChanged', () => {
-  const before = [fav('f1', 'Learn Java', 8), fav('f2', 'Gym', 3), fav('f3', 'Read', 2)];
-  const tasks = [
-    task({ id: 'a', favoriteId: 'f1' }),
-    task({ id: 'b', title: 'Gym', favoriteId: 'f2' }),
-    task({ id: 'c', title: 'Read', favoriteId: 'f3' }),
-    task({ id: 'd', title: 'Plain' }),
-  ];
-
-  it('keeps links to unchanged favourites and drops the rest, without touching the bars', () => {
-    const after = [fav('f1', 'Learn Java', 8), fav('f2', 'Gym', 5)]; // f2 edited, f3 removed
-    const out = unlinkChanged(tasks, before, after);
-    expect(out.map((t) => t.favoriteId)).toEqual(['f1', undefined, undefined, undefined]);
-    expect(out.map((t) => [t.title, t.segments])).toEqual(tasks.map((t) => [t.title, t.segments]));
-  });
-});
-
 describe('usedItems', () => {
   it('counts every favourite once, on screen or not, plus every other bar', () => {
     const favs = [fav('f1', 'Gym'), fav('f2', 'Read')];
@@ -90,11 +73,17 @@ describe('usedItems', () => {
 describe('itemsAfterEdit', () => {
   const others = (n: number) => Array.from({ length: n }, (_, i) => task({ id: `b${i}`, title: `Task ${i}` }));
 
-  it('counts bars of edited favourites as other bars', () => {
+  it('lets a favourite on screen be edited at the limit', () => {
     const before = [fav('f1', 'Gym')];
     const tasks = [task({ id: 'a', title: 'Gym', segments: 4, favoriteId: 'f1' }), ...others(MAX_ITEMS - 1)];
     expect(itemsAfterEdit(tasks, before, before)).toEqual({ used: MAX_ITEMS, over: false });
-    expect(itemsAfterEdit(tasks, before, [fav('f1', 'Gym', 6)])).toEqual({ used: MAX_ITEMS + 1, over: true });
+    expect(itemsAfterEdit(tasks, before, [fav('f1', 'Running', 6)])).toEqual({ used: MAX_ITEMS, over: false });
+  });
+
+  it('counts the bar of a removed favourite as another bar', () => {
+    const before = [fav('f1', 'Gym'), fav('f2', 'Read')];
+    const tasks = [task({ id: 'a', title: 'Gym', favoriteId: 'f1' })];
+    expect(itemsAfterEdit(tasks, before, [fav('f2', 'Read')]).used).toBe(2);
   });
 
   it('allows going up to the limit, not past it', () => {
@@ -118,5 +107,36 @@ describe('favoriteErrors', () => {
       ['2', 'empty'],
       ['3', 'taken'],
     ]);
+  });
+
+  it('flags a new or renamed favourite that takes the name of a bar staying on screen', () => {
+    const before = [fav('f1', 'Gym'), fav('f2', 'Read')];
+    const tasks = [
+      task({ id: 'a', title: 'Taxes' }),
+      task({ id: 'b', title: 'Gym', favoriteId: 'f1' }),
+      task({ id: 'c', title: 'Walk', favoriteId: 'gone' }),
+    ];
+    const after = [fav('f1', 'Gym'), fav('f2', ' taxes'), fav('f3', 'Walk')];
+    expect([...favoriteErrors(after, tasks, before)]).toEqual([
+      ['f2', 'taken'],
+      ['f3', 'taken'],
+    ]);
+  });
+
+  it("frees the name of an edited favourite's bar, which gets replaced", () => {
+    const before = [fav('f1', 'Gym'), fav('f2', 'Read')];
+    const tasks = [task({ id: 'b', title: 'Gym', favoriteId: 'f1' })];
+    expect(favoriteErrors([fav('f1', 'Running'), fav('f2', 'Gym')], tasks, before).size).toBe(0);
+  });
+
+  it('keeps the name of a removed favourite taken, since its bar stays', () => {
+    const before = [fav('f1', 'Gym')];
+    const tasks = [task({ id: 'b', title: 'Gym', favoriteId: 'f1' })];
+    expect([...favoriteErrors([fav('f2', 'Gym')], tasks, before)]).toEqual([['f2', 'taken']]);
+  });
+
+  it('does not flag an untouched favourite that an older save left sharing a name with a bar', () => {
+    const before = [fav('f1', 'Gym')];
+    expect(favoriteErrors(before, [task({ id: 'b', title: 'Gym' })], before).size).toBe(0);
   });
 });

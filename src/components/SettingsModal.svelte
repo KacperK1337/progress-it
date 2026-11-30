@@ -66,7 +66,8 @@
   let rows = $state<Row[]>(favorites.map(toRow));
   let list: HTMLDivElement;
 
-  const errors = $derived(favoriteErrors(rows));
+  // Names are unique across favourites and the bars that stay on screen.
+  const errors = $derived(favoriteErrors(rows, tasks, favorites));
   const result = $derived(rows.map(toFavorite));
   // Compare in the same shape, so key order or untouched rows never count as a change.
   const original = $derived(JSON.stringify(favorites.map((f) => toFavorite(toRow(f)))));
@@ -140,7 +141,8 @@
     </div>
     <p class="info">
       Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of
-      them back, fresh. Your other bars keep their progress. Favourites and other bars share a limit of {MAX_ITEMS}.
+      them back, fresh. Your other bars keep their progress. Changing a favourite that is on screen replaces its bar
+      with a new, empty one. Favourites and other bars share a limit of {MAX_ITEMS}.
     </p>
 
     <div class="list" bind:this={list}>

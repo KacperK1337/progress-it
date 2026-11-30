@@ -47,7 +47,11 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 - Favourites and bars share a limit of 20: each favourite takes one place (its bar on screen
   too), and each other bar takes one. With 10 favourites you can add 10 other bars.
 - **⚙ Settings → Manage favourites** lets you rename them, change their length, switch
-  between hours and times, add new ones and remove old ones.
+  between hours and times, add new ones and remove old ones. Names must differ from every bar
+  on screen too.
+- Changing the name, type or length of a favourite that is on screen replaces its bar with a
+  new, empty one in the same color: its progress starts over. Removing a favourite keeps its
+  bar as a normal bar.
 
 ### Other
 

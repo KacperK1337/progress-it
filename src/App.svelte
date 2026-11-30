@@ -98,8 +98,10 @@
   }
 
   function saveFavorites(next: Favorite[]) {
-    taskStore.saveFavorites(next);
+    flyFrom = toolbar.addCenter();
+    const missed = taskStore.saveFavorites(next, area);
     closeModal();
+    if (missed > 0) showToast(`${missed} edited favourite${missed === 1 ? '' : 's'} didn't fit on this screen`);
   }
 
   async function refreshArea() {

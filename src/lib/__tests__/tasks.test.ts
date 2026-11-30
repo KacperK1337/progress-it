@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barRect, BAR_SPACING, inflate, intersects } from '../layout';
-import { createTask, fillOne, placeBar, restoreFavorites, titleError, undoOne } from '../tasks';
+import { applyFavoriteEdits, createTask, fillOne, placeBar, restoreFavorites, titleError, undoOne } from '../tasks';
 import { formatProgress, MAX_BARS, MAX_ITEMS, toSegments, type Favorite, type Rect, type Task } from '../types';
 
 const AREA: Rect = { x: 0, y: 0, w: 1440, h: 900 };
@@ -239,6 +239,80 @@ describe('restoreFavorites', () => {
     const r = restoreFavorites(others, favs, small);
     expect(r.added.length).toBeGreaterThan(0);
     expect(r.added.length).toBeLessThan(favs.length);
+    expect(r.tasks).toHaveLength(others.length + r.added.length);
+    noOverlaps(r.tasks);
+  });
+});
+
+describe('applyFavoriteEdits', () => {
+  const gymFav: Favorite = { id: 'f1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 2 };
+  const readFav: Favorite = { id: 'f2', title: 'Read', unit: 'hours', segments: 4 };
+  const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 5, favoriteId: 'f1' });
+  const read = make({ id: 'b', title: 'Read', done: 1, x: 50, y: 300, favoriteId: 'f2' });
+  const taxes = make({ id: 'c', title: 'Taxes', done: 1, x: 50, y: 550 });
+
+  it('replaces the bar of an edited favourite with an empty one in the same color', () => {
+    const edited: Favorite = { ...gymFav, title: 'Running', unit: 'hours', segments: 6 };
+    const r = applyFavoriteEdits(
+      [gym, read, taxes],
+      [gymFav, readFav],
+      [edited, readFav],
+      AREA,
+      new Set(),
+      Math.random,
+      () => 'new',
+    );
+    expect(r.removed).toEqual(['a']);
+    expect(r.added).toEqual(['new']);
+    expect(r.tasks.map((t) => [t.id, t.title, t.unit, t.segments, t.done, t.colorIndex, t.favoriteId])).toEqual([
+      ['b', 'Read', 'hours', 4, 1, 0, 'f2'],
+      ['c', 'Taxes', 'hours', 4, 1, 0, undefined],
+      ['new', 'Running', 'hours', 6, 0, 5, 'f1'],
+    ]);
+    noOverlaps(r.tasks);
+  });
+
+  it('leaves bars of unchanged favourites and other bars alone', () => {
+    const tasks = [gym, read, taxes];
+    const r = applyFavoriteEdits(
+      tasks,
+      [gymFav, readFav],
+      [gymFav, readFav, { id: 'f3', title: 'Walk', unit: 'times', segments: 2 }],
+      AREA,
+    );
+    expect(r.tasks).toEqual(tasks);
+    expect(r.removed).toEqual([]);
+    expect(r.added).toEqual([]);
+  });
+
+  it('keeps the bar of a removed favourite as a normal bar', () => {
+    const r = applyFavoriteEdits([gym, read], [gymFav, readFav], [readFav], AREA);
+    const { favoriteId: _, ...plain } = gym;
+    expect(r.tasks).toEqual([plain, read]);
+    expect(r.removed).toEqual([]);
+  });
+
+  it('leaves finishing bars alone', () => {
+    const done = { ...gym, done: 3 };
+    const r = applyFavoriteEdits([done], [gymFav], [{ ...gymFav, segments: 5 }], AREA, new Set(['a']));
+    expect(r.tasks).toEqual([done]);
+    expect(r.removed).toEqual([]);
+  });
+
+  it('drops an edited bar that no longer fits', () => {
+    const small: Rect = { x: 0, y: 0, w: 1440, h: 300 };
+    const others = board(2, small);
+    const favs: Favorite[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `f${i}`,
+      title: `Fav ${i}`,
+      unit: 'times',
+      segments: 1,
+    }));
+    const linked = restoreFavorites(others, favs, small).tasks;
+    const longer = favs.map((f) => ({ ...f, unit: 'hours' as const, segments: 16 }));
+    const r = applyFavoriteEdits(linked, favs, longer, small);
+    expect(r.removed).toHaveLength(6);
+    expect(r.added.length).toBeLessThan(6);
     expect(r.tasks).toHaveLength(others.length + r.added.length);
     noOverlaps(r.tasks);
   });
