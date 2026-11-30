@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { barRect, BAR_SPACING, inflate, intersects } from '../layout';
-import { boardFromFavorites, createTask, fillOne, placeBar, titleError, undoOne } from '../tasks';
-import { formatProgress, MAX_BARS, toSegments, type Favorite, type Rect, type Task } from '../types';
+import { applyFavoriteEdits, createTask, fillOne, placeBar, restoreFavorites, titleError, undoOne } from '../tasks';
+import { formatProgress, MAX_ITEMS, toSegments, type Favorite, type Rect, type Task } from '../types';
 
 const AREA: Rect = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -39,6 +39,17 @@ describe('toSegments', () => {
   });
 });
 
+/** `n` bars that aren't favourites, placed like the app does. */
+function board(n: number, area: Rect = AREA): Task[] {
+  let tasks: Task[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = createTask({ title: `Task ${i}`, unit: 'times', amount: 2, colorIndex: 0 }, area, tasks, []);
+    if (!('task' in r)) throw new Error(`bar ${i} failed: ${r.error}`);
+    tasks = r.tasks;
+  }
+  return tasks;
+}
+
 function noOverlaps(tasks: Task[]) {
   tasks.forEach((t, i) => {
     for (const other of tasks.slice(i + 1)) {
@@ -49,7 +60,7 @@ function noOverlaps(tasks: Task[]) {
 
 describe('createTask', () => {
   it('builds a task at a free spot', () => {
-    const r = createTask({ title: '  Learn Rust  ', unit: 'hours', amount: 2.5, colorIndex: 3 }, AREA, []);
+    const r = createTask({ title: '  Learn Rust  ', unit: 'hours', amount: 2.5, colorIndex: 3 }, AREA, [], []);
     expect('task' in r && r.task).toMatchObject({
       title: 'Learn Rust',
       unit: 'hours',
@@ -60,39 +71,70 @@ describe('createTask', () => {
   });
 
   it('rejects an empty title', () => {
-    expect(createTask({ title: '   ', unit: 'times', amount: 3, colorIndex: 0 }, AREA, [])).toEqual({ error: 'empty' });
+    expect(createTask({ title: '   ', unit: 'times', amount: 3, colorIndex: 0 }, AREA, [], [])).toEqual({
+      error: 'empty',
+    });
   });
 
   it('rejects a name already on screen, ignoring case and spaces', () => {
-    const r = createTask({ title: ' read BOOK ', unit: 'times', amount: 3, colorIndex: 0 }, AREA, [
-      make({ title: 'Read book' }),
-    ]);
+    const r = createTask(
+      { title: ' read BOOK ', unit: 'times', amount: 3, colorIndex: 0 },
+      AREA,
+      [make({ title: 'Read book' })],
+      [],
+    );
     expect(r).toEqual({ error: 'taken' });
     expect(titleError('Other', [make({ title: 'Read book' })])).toBeNull();
   });
 
   it('rejects when there is no room', () => {
     const tiny: Rect = { x: 0, y: 0, w: 200, h: 100 };
-    expect(createTask({ title: 'x', unit: 'times', amount: 3, colorIndex: 0 }, tiny, [])).toEqual({ error: 'room' });
+    expect(createTask({ title: 'x', unit: 'times', amount: 3, colorIndex: 0 }, tiny, [], [])).toEqual({
+      error: 'room',
+    });
   });
 
   it('cuts names to 30 characters', () => {
-    const r = createTask({ title: 'x'.repeat(45), unit: 'times', amount: 2, colorIndex: 0 }, AREA, []);
+    const r = createTask({ title: 'x'.repeat(45), unit: 'times', amount: 2, colorIndex: 0 }, AREA, [], []);
     expect('task' in r && r.task.title).toBe('x'.repeat(30));
   });
 
   it('allows at most 20 bars, rearranging bars when the screen gets crowded', () => {
     let tasks: Task[] = [];
-    for (let i = 0; i < MAX_BARS; i++) {
-      const r = createTask({ title: `Task ${i}`, unit: 'hours', amount: 1 + (i % 4), colorIndex: 0 }, AREA, tasks);
+    for (let i = 0; i < MAX_ITEMS; i++) {
+      const r = createTask({ title: `Task ${i}`, unit: 'hours', amount: 1 + (i % 4), colorIndex: 0 }, AREA, tasks, []);
       if (!('task' in r)) throw new Error(`bar ${i} failed: ${r.error}`);
       tasks = r.tasks;
     }
-    expect(tasks).toHaveLength(MAX_BARS);
+    expect(tasks).toHaveLength(MAX_ITEMS);
     noOverlaps(tasks);
-    expect(createTask({ title: 'One more', unit: 'times', amount: 1, colorIndex: 0 }, AREA, tasks)).toEqual({
+    expect(createTask({ title: 'One more', unit: 'times', amount: 1, colorIndex: 0 }, AREA, tasks, [])).toEqual({
       error: 'full',
     });
+  });
+});
+
+describe('createTask with favourites', () => {
+  const favs = (n: number): Favorite[] =>
+    Array.from({ length: n }, (_, i) => ({ id: `f${i}`, title: `Fav ${i}`, unit: 'times', segments: 2 }));
+  const input = { title: 'New', unit: 'times', amount: 1, colorIndex: 0 } as const;
+
+  it('shares the limit with favourites', () => {
+    const bars = board(MAX_ITEMS - 10);
+    expect(createTask(input, AREA, bars, favs(10))).toEqual({ error: 'full' });
+    expect('task' in createTask(input, AREA, bars.slice(1), favs(10))).toBe(true);
+  });
+
+  it('rejects the name of a favourite, on screen or not', () => {
+    expect(createTask({ ...input, title: ' fav 3 ' }, AREA, [], favs(5))).toEqual({ error: 'taken' });
+  });
+
+  it("counts a favourite's bar on screen once", () => {
+    const bars = board(MAX_ITEMS - 1).map((t, i) => (i < 5 ? { ...t, favoriteId: `f${i}` } : t));
+    // 5 favourites (all on screen) + 14 other bars = 19 places.
+    expect('task' in createTask(input, AREA, bars, favs(5))).toBe(true);
+    // One more favourite, not on screen, takes the last place.
+    expect(createTask(input, AREA, bars, favs(6))).toEqual({ error: 'full' });
   });
 });
 
@@ -111,20 +153,22 @@ describe('placeBar', () => {
   });
 });
 
-describe('boardFromFavorites', () => {
+describe('restoreFavorites', () => {
   it('makes an empty linked bar per favourite with different colors', () => {
     const favs: Favorite[] = [
       { id: 'f1', title: 'Gym', unit: 'times', segments: 3 },
       { id: 'f2', title: 'Learn Java', unit: 'hours', segments: 8 },
     ];
     let n = 0;
-    const board = boardFromFavorites(favs, AREA, Math.random, () => `t${n++}`);
-    expect(board.map((t) => [t.title, t.done, t.favoriteId])).toEqual([
+    const r = restoreFavorites([], favs, AREA, new Set(), Math.random, () => `t${n++}`);
+    expect(r.tasks.map((t) => [t.title, t.done, t.favoriteId])).toEqual([
       ['Gym', 0, 'f1'],
       ['Learn Java', 0, 'f2'],
     ]);
-    expect(board[0].colorIndex).not.toBe(board[1].colorIndex);
-    noOverlaps(board);
+    expect(r.added).toEqual(['t0', 't1']);
+    expect(r.reset).toEqual([]);
+    expect(r.tasks[0].colorIndex).not.toBe(r.tasks[1].colorIndex);
+    noOverlaps(r.tasks);
   });
 
   it("uses each favourite's saved color", () => {
@@ -133,7 +177,153 @@ describe('boardFromFavorites', () => {
       { id: 'f2', title: 'Read', unit: 'times', segments: 2, colorIndex: 4 },
       { id: 'f3', title: 'Walk', unit: 'times', segments: 2, colorIndex: 11 },
     ];
-    expect(boardFromFavorites(favs, AREA).map((t) => t.colorIndex)).toEqual([4, 4, 11]);
+    expect(restoreFavorites([], favs, AREA).tasks.map((t) => t.colorIndex)).toEqual([4, 4, 11]);
+  });
+
+  it('keeps bars that are not favourites as they are', () => {
+    const other = make({ id: 'a', title: 'Taxes', done: 2, x: 100, y: 300 });
+    const r = restoreFavorites([other], [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
+    expect(r.tasks[0]).toEqual(other);
+    expect(r.tasks.map((t) => t.title)).toEqual(['Taxes', 'Gym']);
+    noOverlaps(r.tasks);
+  });
+
+  it('empties favourite bars in place instead of adding them again', () => {
+    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 1, favoriteId: 'f1' });
+    const favs: Favorite[] = [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 7 }];
+    const r = restoreFavorites([gym], favs, AREA);
+    expect(r.tasks).toEqual([{ ...gym, done: 0, colorIndex: 7 }]);
+    expect(r.reset).toEqual(['a']);
+    expect(r.added).toEqual([]);
+  });
+
+  it('keeps the bar color when the favourite has none saved', () => {
+    const gym = make({ id: 'a', title: 'Gym', done: 1, colorIndex: 3, favoriteId: 'f1' });
+    const r = restoreFavorites([gym], [{ id: 'f1', title: 'Gym', unit: 'hours', segments: 4 }], AREA);
+    expect(r.tasks[0].colorIndex).toBe(3);
+  });
+
+  it('skips a favourite whose name another bar uses, leaving that bar alone', () => {
+    const gym = make({ id: 'a', title: 'gym', done: 1 });
+    const r = restoreFavorites([gym], [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
+    expect(r.tasks).toEqual([gym]);
+    expect(r.added).toEqual([]);
+  });
+
+  it('lets finishing bars finish and gives their favourite a new bar', () => {
+    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 3, favoriteId: 'f1' });
+    const favs: Favorite[] = [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }];
+    const r = restoreFavorites([gym], favs, AREA, new Set(['a']), Math.random, () => 'new');
+    expect(r.tasks[0]).toEqual(gym);
+    expect(r.tasks.map((t) => [t.id, t.done, t.favoriteId])).toEqual([
+      ['a', 3, 'f1'],
+      ['new', 0, 'f1'],
+    ]);
+    expect(r.reset).toEqual([]);
+    expect(r.added).toEqual(['new']);
+    noOverlaps(r.tasks);
+  });
+
+  it('never goes past the bar limit, even for an old save over the shared limit', () => {
+    const favs: Favorite[] = [
+      { id: 'f1', title: 'Gym', unit: 'times', segments: 1 },
+      { id: 'f2', title: 'Read', unit: 'times', segments: 1 },
+    ];
+    const r = restoreFavorites(board(MAX_ITEMS - 1), favs, AREA);
+    expect(r.tasks).toHaveLength(MAX_ITEMS);
+    expect(r.tasks.at(-1)?.favoriteId).toBe('f1');
+    expect(r.added).toHaveLength(1);
+    noOverlaps(r.tasks);
+  });
+
+  it('stops adding when the screen is full', () => {
+    const small: Rect = { x: 0, y: 0, w: 1440, h: 300 };
+    const others = board(2, small);
+    const favs: Favorite[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `f${i}`,
+      title: `Fav ${i}`,
+      unit: 'hours',
+      segments: 16,
+    }));
+    const r = restoreFavorites(others, favs, small);
+    expect(r.added.length).toBeGreaterThan(0);
+    expect(r.added.length).toBeLessThan(favs.length);
+    expect(r.tasks).toHaveLength(others.length + r.added.length);
+    noOverlaps(r.tasks);
+  });
+});
+
+describe('applyFavoriteEdits', () => {
+  const gymFav: Favorite = { id: 'f1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 2 };
+  const readFav: Favorite = { id: 'f2', title: 'Read', unit: 'hours', segments: 4 };
+  const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 5, favoriteId: 'f1' });
+  const read = make({ id: 'b', title: 'Read', done: 1, x: 50, y: 300, favoriteId: 'f2' });
+  const taxes = make({ id: 'c', title: 'Taxes', done: 1, x: 50, y: 550 });
+
+  it('replaces the bar of an edited favourite with an empty one in the same color', () => {
+    const edited: Favorite = { ...gymFav, title: 'Running', unit: 'hours', segments: 6 };
+    const r = applyFavoriteEdits(
+      [gym, read, taxes],
+      [gymFav, readFav],
+      [edited, readFav],
+      AREA,
+      new Set(),
+      Math.random,
+      () => 'new',
+    );
+    expect(r.removed).toEqual(['a']);
+    expect(r.added).toEqual(['new']);
+    expect(r.tasks.map((t) => [t.id, t.title, t.unit, t.segments, t.done, t.colorIndex, t.favoriteId])).toEqual([
+      ['b', 'Read', 'hours', 4, 1, 0, 'f2'],
+      ['c', 'Taxes', 'hours', 4, 1, 0, undefined],
+      ['new', 'Running', 'hours', 6, 0, 5, 'f1'],
+    ]);
+    noOverlaps(r.tasks);
+  });
+
+  it('leaves bars of unchanged favourites and other bars alone', () => {
+    const tasks = [gym, read, taxes];
+    const r = applyFavoriteEdits(
+      tasks,
+      [gymFav, readFav],
+      [gymFav, readFav, { id: 'f3', title: 'Walk', unit: 'times', segments: 2 }],
+      AREA,
+    );
+    expect(r.tasks).toEqual(tasks);
+    expect(r.removed).toEqual([]);
+    expect(r.added).toEqual([]);
+  });
+
+  it('keeps the bar of a removed favourite as a normal bar', () => {
+    const r = applyFavoriteEdits([gym, read], [gymFav, readFav], [readFav], AREA);
+    const { favoriteId: _, ...plain } = gym;
+    expect(r.tasks).toEqual([plain, read]);
+    expect(r.removed).toEqual([]);
+  });
+
+  it('leaves finishing bars alone', () => {
+    const done = { ...gym, done: 3 };
+    const r = applyFavoriteEdits([done], [gymFav], [{ ...gymFav, segments: 5 }], AREA, new Set(['a']));
+    expect(r.tasks).toEqual([done]);
+    expect(r.removed).toEqual([]);
+  });
+
+  it('drops an edited bar that no longer fits', () => {
+    const small: Rect = { x: 0, y: 0, w: 1440, h: 300 };
+    const others = board(2, small);
+    const favs: Favorite[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `f${i}`,
+      title: `Fav ${i}`,
+      unit: 'times',
+      segments: 1,
+    }));
+    const linked = restoreFavorites(others, favs, small).tasks;
+    const longer = favs.map((f) => ({ ...f, unit: 'hours' as const, segments: 16 }));
+    const r = applyFavoriteEdits(linked, favs, longer, small);
+    expect(r.removed).toHaveLength(6);
+    expect(r.added.length).toBeLessThan(6);
+    expect(r.tasks).toHaveLength(others.length + r.added.length);
+    noOverlaps(r.tasks);
   });
 });
 

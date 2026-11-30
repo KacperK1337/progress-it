@@ -11,7 +11,7 @@
   import { BAR_HIT_PADDING, barRect, center, inflate, TOOLBAR } from './lib/layout';
   import { pickColor } from './lib/palette';
   import { taskStore } from './lib/tasks.svelte';
-  import { MAX_BARS, MAX_FAVORITES, type Favorite, type NewTaskInput, type Point, type Rect } from './lib/types';
+  import { LIMIT_MESSAGE, MAX_ITEMS, type Favorite, type NewTaskInput, type Point, type Rect } from './lib/types';
 
   const TOOLBAR_ID = '__toolbar__';
   const MODAL_ID = '__modal__';
@@ -90,16 +90,18 @@
   function restoreFavorites() {
     flyFrom = toolbar.addCenter();
     const { placed, total } = taskStore.restoreFavorites(area);
-    if (placed < total) showToast(`Only ${placed} of ${total} favourites fit on this screen`);
+    if (placed < total) showToast(`Only ${placed} of ${total} favourites could be restored`);
   }
 
   function toggleFavorite(id: string) {
-    if (!taskStore.toggleFavorite(id)) showToast(`Favourites are full (${MAX_FAVORITES} max)`);
+    if (!taskStore.toggleFavorite(id)) showToast(LIMIT_MESSAGE);
   }
 
   function saveFavorites(next: Favorite[]) {
-    taskStore.saveFavorites(next);
+    flyFrom = toolbar.addCenter();
+    const missed = taskStore.saveFavorites(next, area);
     closeModal();
+    if (missed > 0) showToast(`${missed} edited favourite${missed === 1 ? '' : 's'} didn't fit on this screen`);
   }
 
   async function refreshArea() {
@@ -159,7 +161,7 @@
   x={toolbarRect.x}
   y={toolbarRect.y}
   active={hoveredId === TOOLBAR_ID}
-  canAdd={taskStore.tasks.length < MAX_BARS}
+  canAdd={taskStore.used < MAX_ITEMS}
   canClear={taskStore.tasks.length > 0}
   canRestore={taskStore.favorites.length > 0}
   onadd={() => openModal('new')}
@@ -177,10 +179,17 @@
     origin={areaCenter}
     {area}
     tasks={taskStore.tasks}
+    favorites={taskStore.favorites}
     colorIndex={modalColor}
     onsubmit={createTask}
     oncancel={closeModal}
   />
 {:else if modal === 'settings'}
-  <SettingsModal origin={areaCenter} favorites={taskStore.favorites} onsave={saveFavorites} oncancel={closeModal} />
+  <SettingsModal
+    origin={areaCenter}
+    favorites={taskStore.favorites}
+    tasks={taskStore.tasks}
+    onsave={saveFavorites}
+    oncancel={closeModal}
+  />
 {/if}

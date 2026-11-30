@@ -1,18 +1,20 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { favoriteErrors } from '../lib/favorites';
+  import { favoriteErrors, itemsAfterEdit } from '../lib/favorites';
   import { pickColor } from '../lib/palette';
   import { popIn, popOut } from '../lib/transitions';
   import {
     formatAmount,
+    LIMIT_MESSAGE,
     LIMITS,
-    MAX_FAVORITES,
+    MAX_ITEMS,
     segmentsToAmount,
     TITLE_MAX,
     toSegments,
     type Favorite,
     type Point,
+    type Task,
     type Unit,
   } from '../lib/types';
   import TypeToggle from './TypeToggle.svelte';
@@ -20,12 +22,15 @@
   let {
     origin,
     favorites,
+    tasks,
     onsave,
     oncancel,
   }: {
     /** Center of the screen; the card is placed here. */
     origin: Point;
     favorites: Favorite[];
+    /** Bars on screen. They share the `MAX_ITEMS` limit with favourites. */
+    tasks: Task[];
     onsave: (favorites: Favorite[]) => void;
     oncancel: () => void;
   } = $props();
@@ -61,13 +66,15 @@
   let rows = $state<Row[]>(favorites.map(toRow));
   let list: HTMLDivElement;
 
-  const errors = $derived(favoriteErrors(rows));
+  // Names are unique across favourites and the bars that stay on screen.
+  const errors = $derived(favoriteErrors(rows, tasks, favorites));
   const result = $derived(rows.map(toFavorite));
   // Compare in the same shape, so key order or untouched rows never count as a change.
   const original = $derived(JSON.stringify(favorites.map((f) => toFavorite(toRow(f)))));
   const changed = $derived(JSON.stringify(result) !== original);
-  const canSave = $derived(changed && errors.size === 0);
-  const full = $derived(rows.length >= MAX_FAVORITES);
+  // Favourites share a limit with the other bars on screen.
+  const { room, full, over: overLimit } = $derived(itemsAfterEdit(tasks, favorites, result));
+  const canSave = $derived(changed && errors.size === 0 && !overLimit);
 
   async function addRow() {
     if (full) return;
@@ -127,11 +134,12 @@
   <section>
     <div class="section-head">
       <h3>Manage favourites</h3>
-      <span class="count">{rows.length} / {MAX_FAVORITES}</span>
+      <span class="count">{rows.length} / {room}</span>
     </div>
     <p class="info">
-      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to clear the board
-      and get all of them back, fresh.
+      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of them
+      back, fresh. Your other bars keep their progress. Changing a favourite that is on screen replaces its bar with a new,
+      empty one.
     </p>
 
     <div class="list" bind:this={list}>
@@ -192,11 +200,16 @@
 
     <button type="button" class="add" disabled={full} onclick={addRow}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      {full ? `${MAX_FAVORITES} favourites is the limit` : 'Add favourite'}
+      {full ? LIMIT_MESSAGE : 'Add favourite'}
     </button>
   </section>
 
   <div class="actions">
+    {#if overLimit}
+      <p class="error limit" role="alert">
+        Over the {MAX_ITEMS} tasks limit. Remove a favourite, or cancel and remove a bar first.
+      </p>
+    {/if}
     <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
     <button type="submit" class="save" disabled={!canSave}>Save</button>
   </div>
@@ -449,6 +462,12 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  /* Why Save is off; sits on the left, buttons stay on the right. */
+  .limit {
+    margin: 0 auto 0 0;
+    align-self: center;
   }
 
   .actions button {

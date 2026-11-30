@@ -1,8 +1,9 @@
 // Pure task logic. The reactive store in tasks.svelte.ts wraps these.
+import { sameFavorite, unlink, usedItems } from './favorites';
 import { barSize, blockedRects, findFreeSpot, packBars, type BarSpec } from './layout';
 import { pickColor } from './palette';
 import {
-  MAX_BARS,
+  MAX_ITEMS,
   sameName,
   toSegments,
   TITLE_MAX,
@@ -59,20 +60,22 @@ function newTask(
 
 /**
  * Adds a new bar to `existing`. Returns the new bar and the full list (other bars may
- * have moved to make room), or the reason it can't be added.
+ * have moved to make room), or the reason it can't be added. `favorites` count towards
+ * the shared `MAX_ITEMS` limit, and their names are taken too.
  */
 export function createTask(
   input: NewTaskInput,
   area: Rect,
   existing: Task[],
+  favorites: Favorite[],
   rand: () => number = Math.random,
   id: string = crypto.randomUUID(),
   now: number = Date.now(),
 ): { task: Task; tasks: Task[] } | { error: CreateError } {
   const title = input.title.trim().slice(0, TITLE_MAX);
-  const nameError = titleError(title, existing);
+  const nameError = titleError(title, [...existing, ...favorites]);
   if (nameError) return { error: nameError };
-  if (existing.length >= MAX_BARS) return { error: 'full' };
+  if (usedItems(existing, favorites) >= MAX_ITEMS) return { error: 'full' };
 
   const segments = toSegments(input.unit, input.amount);
   const placed = placeBar({ title, unit: input.unit, segments }, area, existing, rand);
@@ -83,30 +86,110 @@ export function createTask(
 }
 
 /**
- * A fresh board with one empty bar per favourite, linked to it and in its saved color.
- * Stops early if the screen runs out of room even after rearranging.
+ * Adds an empty bar for `fav`, linked to it, in `colorIndex` (else the favourite's saved color,
+ * else a free one). Other bars may move to make room. Null when it doesn't fit.
  */
-export function boardFromFavorites(
+function addFavoriteBar(
+  fav: Favorite,
+  colorIndex: number | undefined,
+  area: Rect,
+  tasks: Task[],
+  rand: () => number,
+  id: string,
+  now: number,
+): { task: Task; tasks: Task[] } | null {
+  const placed = placeBar(fav, area, tasks, rand);
+  if (!placed) return null;
+  const fields = {
+    title: fav.title,
+    unit: fav.unit,
+    segments: fav.segments,
+    colorIndex: colorIndex ?? fav.colorIndex ?? pickColor(placed.tasks, rand),
+    favoriteId: fav.id,
+  };
+  const task = newTask(fields, placed.spot, id, now);
+  return { task, tasks: [...placed.tasks, task] };
+}
+
+/**
+ * Brings the favourites back for a new day, leaving other bars alone:
+ * - a bar linked to a favourite stays where it is, emptied and in the favourite's saved color;
+ * - a favourite with no bar gets a new empty one linked to it (other bars may move to make room).
+ * Bars in `finishing` (playing the finish animation) aren't touched: they finish and go, so
+ * their favourite gets a new bar too. A favourite whose name another bar already uses is
+ * skipped. Stops adding when the bar limit or the screen is full.
+ */
+export function restoreFavorites(
+  tasks: Task[],
   favorites: Favorite[],
   area: Rect,
+  finishing: ReadonlySet<string> = new Set(),
   rand: () => number = Math.random,
   makeId: () => string = () => crypto.randomUUID(),
   now: number = Date.now(),
-): Task[] {
-  let tasks: Task[] = [];
-  for (const fav of favorites.slice(0, MAX_BARS)) {
-    const placed = placeBar(fav, area, tasks, rand);
-    if (!placed) break;
-    const fields = {
-      title: fav.title,
-      unit: fav.unit,
-      segments: fav.segments,
-      colorIndex: fav.colorIndex ?? pickColor(placed.tasks, rand),
-      favoriteId: fav.id,
-    };
-    tasks = [...placed.tasks, newTask(fields, placed.spot, makeId(), now)];
+): { tasks: Task[]; added: string[]; reset: string[] } {
+  const reset: string[] = [];
+  let board = tasks.map((t) => {
+    const fav = favorites.find((f) => f.id === t.favoriteId);
+    if (!fav || finishing.has(t.id)) return t;
+    reset.push(t.id);
+    return { ...t, done: 0, colorIndex: fav.colorIndex ?? t.colorIndex };
+  });
+
+  const added: string[] = [];
+  for (const fav of favorites) {
+    const staying = board.filter((t) => !finishing.has(t.id));
+    if (staying.some((t) => t.favoriteId === fav.id) || titleError(fav.title, staying)) continue;
+    if (staying.length >= MAX_ITEMS) break;
+    const r = addFavoriteBar(fav, undefined, area, board, rand, makeId(), now);
+    if (!r) break;
+    board = r.tasks;
+    added.push(r.task.id);
   }
-  return tasks;
+  return { tasks: board, added, reset };
+}
+
+/**
+ * Puts a favourites list saved in Settings on screen:
+ * - a bar of a removed favourite stays, as a normal bar;
+ * - a bar of an edited favourite (name, type or length) is removed and added again, empty,
+ *   in the same color (other bars may move to make room). If it no longer fits, it's gone
+ *   until the next Restore favourites.
+ * Bars in `finishing` (playing the finish animation) aren't touched.
+ */
+export function applyFavoriteEdits(
+  tasks: Task[],
+  before: Favorite[],
+  after: Favorite[],
+  area: Rect,
+  finishing: ReadonlySet<string> = new Set(),
+  rand: () => number = Math.random,
+  makeId: () => string = () => crypto.randomUUID(),
+  now: number = Date.now(),
+): { tasks: Task[]; added: string[]; removed: string[] } {
+  const removed: string[] = [];
+  const edited: { fav: Favorite; colorIndex: number }[] = [];
+  let board: Task[] = [];
+  for (const t of tasks) {
+    const old = before.find((f) => f.id === t.favoriteId);
+    const fav = after.find((f) => f.id === t.favoriteId);
+    if (!t.favoriteId) board.push(t);
+    else if (!fav) board.push(unlink(t));
+    else if (finishing.has(t.id) || (old && sameFavorite(old, fav))) board.push(t);
+    else {
+      removed.push(t.id);
+      edited.push({ fav, colorIndex: t.colorIndex });
+    }
+  }
+
+  const added: string[] = [];
+  for (const { fav, colorIndex } of edited) {
+    const r = addFavoriteBar(fav, colorIndex, area, board, rand, makeId(), now);
+    if (!r) continue;
+    board = r.tasks;
+    added.push(r.task.id);
+  }
+  return { tasks: board, added, removed };
 }
 
 /** Lights one more segment. `completed` is true when this was the last one. */

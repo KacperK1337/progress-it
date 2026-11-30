@@ -63,10 +63,14 @@ export const LIMITS = {
 
 /** Longest task name. Bars are sized so a name this long always fits. */
 export const TITLE_MAX = 30;
-/** Most bars on screen at once. */
-export const MAX_BARS = 20;
-/** Most favourites. */
-export const MAX_FAVORITES = 20;
+/**
+ * Favourites and bars share this limit: each favourite takes one place (its bar on screen
+ * too), and each bar that isn't a favourite takes one. See `usedItems`.
+ * Mirrors `MAX_ITEMS` in src-tauri/src/storage.rs; change both together.
+ */
+export const MAX_ITEMS = 20;
+/** Shown wherever adding is blocked by `MAX_ITEMS`. */
+export const LIMIT_MESSAGE = `Can't add - you reached ${MAX_ITEMS} tasks limit`;
 
 /** Names are compared trimmed and case-insensitive: "Gym " and "gym" are the same. */
 export function sameName(a: string, b: string): boolean {

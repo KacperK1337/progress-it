@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Point } from '../lib/types';
+  import { LIMIT_MESSAGE, type Point } from '../lib/types';
 
   let {
     x,
@@ -49,17 +49,22 @@
   role="toolbar"
   aria-label="Progress It"
 >
-  <button
-    bind:this={addButton}
-    type="button"
-    class="primary"
-    disabled={!canAdd}
-    title={canAdd ? undefined : '20 bars is the limit'}
-    onclick={onadd}
-  >
-    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-    Add new
-  </button>
+  <span class="add">
+    <button
+      bind:this={addButton}
+      type="button"
+      class="primary"
+      disabled={!canAdd}
+      aria-describedby={canAdd ? undefined : 'add-limit'}
+      onclick={onadd}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+      Add new
+    </button>
+    {#if !canAdd}
+      <span id="add-limit" class="tip" role="tooltip">{LIMIT_MESSAGE}</span>
+    {/if}
+  </span>
   <button type="button" disabled={!canClear} onclick={onclear}>
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
@@ -145,6 +150,41 @@
   .active .primary:hover:not(:disabled) {
     background: #e9ebf2;
     color: #12141c;
+  }
+
+  /* Says why Add is off. A native title doesn't show on a disabled button here, so the
+     wrapper takes the hover instead (the disabled button lets the pointer through). */
+  .add {
+    position: relative;
+  }
+
+  .add button:disabled {
+    pointer-events: none;
+  }
+
+  .tip {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    padding: 7px 11px;
+    border-radius: 10px;
+    background: rgba(16, 18, 26, 0.94);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 12.5px;
+    font-weight: 500;
+    opacity: 0;
+    transform: translateY(-4px);
+    pointer-events: none;
+    transition:
+      opacity 0.15s,
+      transform 0.15s;
+  }
+
+  .active .add:hover .tip {
+    opacity: 1;
+    transform: none;
   }
 
   .icon {
