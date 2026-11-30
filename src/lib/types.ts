@@ -69,6 +69,8 @@ export const TITLE_MAX = 30;
  * Mirrors `MAX_ITEMS` in src-tauri/src/storage.rs; change both together.
  */
 export const MAX_ITEMS = 20;
+/** Shown wherever adding is blocked by `MAX_ITEMS`. */
+export const LIMIT_MESSAGE = `Can't add - you reached ${MAX_ITEMS} tasks limit`;
 
 /** Names are compared trimmed and case-insensitive: "Gym " and "gym" are the same. */
 export function sameName(a: string, b: string): boolean {

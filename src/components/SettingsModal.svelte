@@ -6,6 +6,7 @@
   import { popIn, popOut } from '../lib/transitions';
   import {
     formatAmount,
+    LIMIT_MESSAGE,
     LIMITS,
     MAX_ITEMS,
     segmentsToAmount,
@@ -136,9 +137,9 @@
       <span class="count">{rows.length} / {room}</span>
     </div>
     <p class="info">
-      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of
-      them back, fresh. Your other bars keep their progress. Changing a favourite that is on screen replaces its bar
-      with a new, empty one. Favourites and other bars share a limit of {MAX_ITEMS}.
+      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of them
+      back, fresh. Your other bars keep their progress. Changing a favourite that is on screen replaces its bar with a new,
+      empty one.
     </p>
 
     <div class="list" bind:this={list}>
@@ -199,14 +200,14 @@
 
     <button type="button" class="add" disabled={full} onclick={addRow}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      {full ? `${MAX_ITEMS} favourites and bars is the limit` : 'Add favourite'}
+      {full ? LIMIT_MESSAGE : 'Add favourite'}
     </button>
   </section>
 
   <div class="actions">
     {#if overLimit}
       <p class="error limit" role="alert">
-        Over the limit of {MAX_ITEMS}. Remove a favourite, or cancel and remove a bar first.
+        Over the {MAX_ITEMS} tasks limit. Remove a favourite, or cancel and remove a bar first.
       </p>
     {/if}
     <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
