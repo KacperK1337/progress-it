@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { favoriteErrors, isFavorited, itemsAfterEdit, toggleFavorite, usedItems } from '../favorites';
-import { MAX_FAVORITES, MAX_ITEMS, type Favorite, type Task } from '../types';
+import { MAX_ITEMS, type Favorite, type Task } from '../types';
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
@@ -45,7 +45,7 @@ describe('toggleFavorite', () => {
   });
 
   it('refuses a new favourite when the list is full', () => {
-    const full = Array.from({ length: MAX_FAVORITES }, (_, i) => fav(`f${i}`, `Fav ${i}`));
+    const full = Array.from({ length: MAX_ITEMS }, (_, i) => fav(`f${i}`, `Fav ${i}`));
     expect(toggleFavorite(task(), full)).toEqual({ error: 'full' });
     // Updating an existing one still works when full.
     expect('favorites' in toggleFavorite(task({ title: 'Fav 3' }), full)).toBe(true);
@@ -76,14 +76,27 @@ describe('itemsAfterEdit', () => {
   it('lets a favourite on screen be edited at the limit', () => {
     const before = [fav('f1', 'Gym')];
     const tasks = [task({ id: 'a', title: 'Gym', segments: 4, favoriteId: 'f1' }), ...others(MAX_ITEMS - 1)];
-    expect(itemsAfterEdit(tasks, before, before)).toEqual({ used: MAX_ITEMS, over: false });
-    expect(itemsAfterEdit(tasks, before, [fav('f1', 'Running', 6)])).toEqual({ used: MAX_ITEMS, over: false });
+    const atLimit = { used: MAX_ITEMS, room: 1, full: true, over: false };
+    expect(itemsAfterEdit(tasks, before, before)).toEqual(atLimit);
+    expect(itemsAfterEdit(tasks, before, [fav('f1', 'Running', 6)])).toEqual(atLimit);
   });
 
   it('counts the bar of a removed favourite as another bar', () => {
     const before = [fav('f1', 'Gym'), fav('f2', 'Read')];
     const tasks = [task({ id: 'a', title: 'Gym', favoriteId: 'f1' })];
     expect(itemsAfterEdit(tasks, before, [fav('f2', 'Read')]).used).toBe(2);
+  });
+
+  it('makes room for as many favourites as the other bars leave', () => {
+    expect(itemsAfterEdit([], [], [])).toMatchObject({ room: MAX_ITEMS, full: false });
+    expect(itemsAfterEdit(others(5), [], [fav('f1', 'Gym')])).toMatchObject({ room: MAX_ITEMS - 5, full: false });
+    const nine = Array.from({ length: 9 }, (_, i) => fav(`f${i}`, `Fav ${i}`));
+    expect(itemsAfterEdit(others(MAX_ITEMS - 10), [], nine)).toMatchObject({ room: 10, full: false });
+    expect(itemsAfterEdit(others(MAX_ITEMS - 10), [], [...nine, fav('f9', 'Fav 9')])).toMatchObject({
+      room: 10,
+      full: true,
+    });
+    expect(itemsAfterEdit(others(MAX_ITEMS + 2), [], [])).toMatchObject({ room: 0, full: true });
   });
 
   it('allows going up to the limit, not past it', () => {
@@ -95,7 +108,7 @@ describe('itemsAfterEdit', () => {
   it('lets an old save that is already over the limit shrink', () => {
     const before = [fav('f1', 'Gym'), fav('f2', 'Read')];
     const tasks = others(MAX_ITEMS);
-    expect(itemsAfterEdit(tasks, before, [fav('f1', 'Gym')])).toEqual({ used: MAX_ITEMS + 1, over: false });
+    expect(itemsAfterEdit(tasks, before, [fav('f1', 'Gym')])).toMatchObject({ used: MAX_ITEMS + 1, over: false });
     expect(itemsAfterEdit(tasks, before, [...before, fav('f3', 'Walk')]).over).toBe(true);
   });
 });

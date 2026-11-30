@@ -1,5 +1,5 @@
 // Pure favourites logic. Bars link to a favourite through `task.favoriteId`.
-import { MAX_FAVORITES, MAX_ITEMS, sameName, type Favorite, type Task } from './types';
+import { MAX_ITEMS, sameName, type Favorite, type Task } from './types';
 
 export function isFavorited(task: Pick<Task, 'favoriteId'>, favorites: Favorite[]): boolean {
   return !!task.favoriteId && favorites.some((f) => f.id === task.favoriteId);
@@ -40,7 +40,7 @@ export function toggleFavorite(
       task: { ...task, favoriteId: match.id },
     };
   }
-  if (favorites.length >= MAX_FAVORITES) return { error: 'full' };
+  if (favorites.length >= MAX_ITEMS) return { error: 'full' };
   const fav: Favorite = { id: makeId(), ...fields };
   return { favorites: [...favorites, fav], task: { ...task, favoriteId: fav.id } };
 }
@@ -52,12 +52,20 @@ export function sameFavorite(a: Favorite, b: Favorite): boolean {
 
 /**
  * The shared limit if the settings list goes from `before` to `after`. Bars of removed
- * favourites stay as other bars; bars of edited ones stay linked. `over`: the save would go
- * past `MAX_ITEMS` and use more places than now (older saves can already be over the limit).
+ * favourites stay as other bars; bars of edited ones stay linked.
+ * - `room`: how many favourites fit next to the other bars;
+ * - `full`: no more favourites can be added;
+ * - `over`: the save would go past `MAX_ITEMS` and use more places than now (older saves
+ *   can already be over the limit).
  */
-export function itemsAfterEdit(tasks: Task[], before: Favorite[], after: Favorite[]): { used: number; over: boolean } {
+export function itemsAfterEdit(
+  tasks: Task[],
+  before: Favorite[],
+  after: Favorite[],
+): { used: number; room: number; full: boolean; over: boolean } {
   const used = usedItems(tasks, after);
-  return { used, over: used > MAX_ITEMS && used > usedItems(tasks, before) };
+  const room = Math.max(0, MAX_ITEMS - (used - after.length));
+  return { used, room, full: after.length >= room, over: used > MAX_ITEMS && used > usedItems(tasks, before) };
 }
 
 export type FavoriteFieldError = 'empty' | 'taken';

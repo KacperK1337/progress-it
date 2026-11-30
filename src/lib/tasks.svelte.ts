@@ -4,7 +4,7 @@ import { ipc } from './ipc';
 import { reflow } from './layout';
 import { applyFavoriteEdits, createTask, fillOne, restoreFavorites, undoOne, type CreateError } from './tasks';
 import { blockMs, remainingMs } from './work';
-import { MAX_BARS, SAVE_VERSION, TITLE_MAX, type Favorite, type NewTaskInput, type Rect, type Task } from './types';
+import { MAX_ITEMS, SAVE_VERSION, TITLE_MAX, type Favorite, type NewTaskInput, type Rect, type Task } from './types';
 
 const SAVE_DELAY_MS = 300;
 
@@ -33,7 +33,7 @@ export class TaskStore {
     // Names from before the 30-character limit get cut, so their bars still fit them.
     const valid = save.tasks
       .filter((t) => t.segments > 0 && t.done < t.segments)
-      .slice(0, MAX_BARS)
+      .slice(0, MAX_ITEMS)
       .map((t) => ({ ...t, title: t.title.slice(0, TITLE_MAX) }));
     this.tasks = reflow(valid, area);
     this.favorites = (save.favorites ?? []).map((f) => ({ ...f, title: f.title.slice(0, TITLE_MAX) }));

@@ -17,7 +17,7 @@ Click **Add new** in the toolbar at the top of your screen, type a task name and
 
 Press **Add** and the bar lands somewhere free on your desktop. The longer the task, the
 longer the bar. Names are up to 30 characters and must be different from bars already on
-screen. Bars and favourites share a limit of 20 (see Favourites).
+screen and from your favourites. Bars and favourites share a limit of 20 (see Favourites).
 
 When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 

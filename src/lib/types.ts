@@ -69,10 +69,6 @@ export const TITLE_MAX = 30;
  * Mirrors `MAX_ITEMS` in src-tauri/src/storage.rs; change both together.
  */
 export const MAX_ITEMS = 20;
-/** Most bars on screen at once. Never more than the shared limit. */
-export const MAX_BARS = MAX_ITEMS;
-/** Most favourites. Never more than the shared limit. */
-export const MAX_FAVORITES = MAX_ITEMS;
 
 /** Names are compared trimmed and case-insensitive: "Gym " and "gym" are the same. */
 export function sameName(a: string, b: string): boolean {

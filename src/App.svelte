@@ -11,7 +11,7 @@
   import { BAR_HIT_PADDING, barRect, center, inflate, TOOLBAR } from './lib/layout';
   import { pickColor } from './lib/palette';
   import { taskStore } from './lib/tasks.svelte';
-  import { MAX_FAVORITES, MAX_ITEMS, type Favorite, type NewTaskInput, type Point, type Rect } from './lib/types';
+  import { MAX_ITEMS, type Favorite, type NewTaskInput, type Point, type Rect } from './lib/types';
 
   const TOOLBAR_ID = '__toolbar__';
   const MODAL_ID = '__modal__';
@@ -94,7 +94,7 @@
   }
 
   function toggleFavorite(id: string) {
-    if (!taskStore.toggleFavorite(id)) showToast(`Favourites are full (${MAX_FAVORITES} max)`);
+    if (!taskStore.toggleFavorite(id)) showToast(`${MAX_ITEMS} bars and favourites is the limit`);
   }
 
   function saveFavorites(next: Favorite[]) {
@@ -179,6 +179,7 @@
     origin={areaCenter}
     {area}
     tasks={taskStore.tasks}
+    favorites={taskStore.favorites}
     colorIndex={modalColor}
     onsubmit={createTask}
     oncancel={closeModal}

@@ -7,7 +7,6 @@
   import {
     formatAmount,
     LIMITS,
-    MAX_FAVORITES,
     MAX_ITEMS,
     segmentsToAmount,
     TITLE_MAX,
@@ -73,11 +72,8 @@
   const original = $derived(JSON.stringify(favorites.map((f) => toFavorite(toRow(f)))));
   const changed = $derived(JSON.stringify(result) !== original);
   // Favourites share a limit with the other bars on screen.
-  const { used, over: overLimit } = $derived(itemsAfterEdit(tasks, favorites, result));
+  const { room, full, over: overLimit } = $derived(itemsAfterEdit(tasks, favorites, result));
   const canSave = $derived(changed && errors.size === 0 && !overLimit);
-  const full = $derived(rows.length >= MAX_FAVORITES || used >= MAX_ITEMS);
-  // How many favourites fit next to the bars on screen that aren't favourites.
-  const room = $derived(Math.max(0, Math.min(MAX_FAVORITES, MAX_ITEMS - (used - rows.length))));
 
   async function addRow() {
     if (full) return;
@@ -209,7 +205,9 @@
 
   <div class="actions">
     {#if overLimit}
-      <p class="error limit" role="alert">Over the limit of {MAX_ITEMS}. Remove a favourite or a bar.</p>
+      <p class="error limit" role="alert">
+        Over the limit of {MAX_ITEMS}. Remove a favourite, or cancel and remove a bar first.
+      </p>
     {/if}
     <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
     <button type="submit" class="save" disabled={!canSave}>Save</button>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskStore } from '../tasks.svelte';
-import { MAX_BARS, MAX_ITEMS, TITLE_MAX, type SaveFile, type Task } from '../types';
+import { MAX_ITEMS, TITLE_MAX, type SaveFile, type Task } from '../types';
 import { WORK_BLOCK_MS } from '../work';
 
 const loadTasks = vi.fn<() => Promise<SaveFile>>();
@@ -59,7 +59,7 @@ afterEach(() => {
 
 describe('load', () => {
   it('drops finished bars, cuts long names and caps the list', async () => {
-    const many = Array.from({ length: MAX_BARS + 3 }, (_, i) => task({ id: `t${i}`, title: `Task ${i}` }));
+    const many = Array.from({ length: MAX_ITEMS + 3 }, (_, i) => task({ id: `t${i}`, title: `Task ${i}` }));
     loadTasks.mockResolvedValue(
       save([task({ id: 'done', done: 4 }), task({ id: 'long', title: 'x'.repeat(45) }), ...many]),
     );
@@ -68,7 +68,7 @@ describe('load', () => {
 
     expect(find(store, 'done')).toBeUndefined();
     expect(find(store, 'long')?.title).toBe('x'.repeat(TITLE_MAX));
-    expect(store.tasks).toHaveLength(MAX_BARS);
+    expect(store.tasks).toHaveLength(MAX_ITEMS);
   });
 
   it('survives a version 1 save file with no favourites', async () => {
@@ -286,9 +286,15 @@ describe('favourites', () => {
     await store.load(AREA);
     store.fill('a');
 
-    store.restoreFavorites(AREA);
+    expect(store.restoreFavorites(AREA)).toEqual({ placed: 1, total: 1 });
     expect(store.celebrating.has('a')).toBe(true);
-    expect(store.tasks.map((t) => [t.id, t.done])).toEqual([['a', 3]]);
+    expect(store.tasks.map((t) => [t.title, t.done])).toEqual([
+      ['Gym', 3],
+      ['Gym', 0],
+    ]);
+
+    store.remove('a');
+    expect(store.tasks.map((t) => [t.title, t.done, t.favoriteId])).toEqual([['Gym', 0, 'f1']]);
   });
 
   it('shares the limit between favourites and other bars', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { barRect, BAR_SPACING, inflate, intersects } from '../layout';
 import { applyFavoriteEdits, createTask, fillOne, placeBar, restoreFavorites, titleError, undoOne } from '../tasks';
-import { formatProgress, MAX_BARS, MAX_ITEMS, toSegments, type Favorite, type Rect, type Task } from '../types';
+import { formatProgress, MAX_ITEMS, toSegments, type Favorite, type Rect, type Task } from '../types';
 
 const AREA: Rect = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -101,12 +101,12 @@ describe('createTask', () => {
 
   it('allows at most 20 bars, rearranging bars when the screen gets crowded', () => {
     let tasks: Task[] = [];
-    for (let i = 0; i < MAX_BARS; i++) {
+    for (let i = 0; i < MAX_ITEMS; i++) {
       const r = createTask({ title: `Task ${i}`, unit: 'hours', amount: 1 + (i % 4), colorIndex: 0 }, AREA, tasks, []);
       if (!('task' in r)) throw new Error(`bar ${i} failed: ${r.error}`);
       tasks = r.tasks;
     }
-    expect(tasks).toHaveLength(MAX_BARS);
+    expect(tasks).toHaveLength(MAX_ITEMS);
     noOverlaps(tasks);
     expect(createTask({ title: 'One more', unit: 'times', amount: 1, colorIndex: 0 }, AREA, tasks, [])).toEqual({
       error: 'full',
@@ -123,6 +123,10 @@ describe('createTask with favourites', () => {
     const bars = board(MAX_ITEMS - 10);
     expect(createTask(input, AREA, bars, favs(10))).toEqual({ error: 'full' });
     expect('task' in createTask(input, AREA, bars.slice(1), favs(10))).toBe(true);
+  });
+
+  it('rejects the name of a favourite, on screen or not', () => {
+    expect(createTask({ ...input, title: ' fav 3 ' }, AREA, [], favs(5))).toEqual({ error: 'taken' });
   });
 
   it("counts a favourite's bar on screen once", () => {
@@ -206,13 +210,18 @@ describe('restoreFavorites', () => {
     expect(r.added).toEqual([]);
   });
 
-  it('leaves finishing bars alone', () => {
+  it('lets finishing bars finish and gives their favourite a new bar', () => {
     const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 3, favoriteId: 'f1' });
     const favs: Favorite[] = [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }];
-    const r = restoreFavorites([gym], favs, AREA, new Set(['a']));
-    expect(r.tasks).toEqual([gym]);
+    const r = restoreFavorites([gym], favs, AREA, new Set(['a']), Math.random, () => 'new');
+    expect(r.tasks[0]).toEqual(gym);
+    expect(r.tasks.map((t) => [t.id, t.done, t.favoriteId])).toEqual([
+      ['a', 3, 'f1'],
+      ['new', 0, 'f1'],
+    ]);
     expect(r.reset).toEqual([]);
-    expect(r.added).toEqual([]);
+    expect(r.added).toEqual(['new']);
+    noOverlaps(r.tasks);
   });
 
   it('never goes past the bar limit, even for an old save over the shared limit', () => {
@@ -220,8 +229,8 @@ describe('restoreFavorites', () => {
       { id: 'f1', title: 'Gym', unit: 'times', segments: 1 },
       { id: 'f2', title: 'Read', unit: 'times', segments: 1 },
     ];
-    const r = restoreFavorites(board(MAX_BARS - 1), favs, AREA);
-    expect(r.tasks).toHaveLength(MAX_BARS);
+    const r = restoreFavorites(board(MAX_ITEMS - 1), favs, AREA);
+    expect(r.tasks).toHaveLength(MAX_ITEMS);
     expect(r.tasks.at(-1)?.favoriteId).toBe('f1');
     expect(r.added).toHaveLength(1);
     noOverlaps(r.tasks);

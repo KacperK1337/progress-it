@@ -3,7 +3,6 @@ import { sameFavorite, unlink, usedItems } from './favorites';
 import { barSize, blockedRects, findFreeSpot, packBars, type BarSpec } from './layout';
 import { pickColor } from './palette';
 import {
-  MAX_BARS,
   MAX_ITEMS,
   sameName,
   toSegments,
@@ -62,7 +61,7 @@ function newTask(
 /**
  * Adds a new bar to `existing`. Returns the new bar and the full list (other bars may
  * have moved to make room), or the reason it can't be added. `favorites` count towards
- * the shared `MAX_ITEMS` limit.
+ * the shared `MAX_ITEMS` limit, and their names are taken too.
  */
 export function createTask(
   input: NewTaskInput,
@@ -74,7 +73,7 @@ export function createTask(
   now: number = Date.now(),
 ): { task: Task; tasks: Task[] } | { error: CreateError } {
   const title = input.title.trim().slice(0, TITLE_MAX);
-  const nameError = titleError(title, existing);
+  const nameError = titleError(title, [...existing, ...favorites]);
   if (nameError) return { error: nameError };
   if (usedItems(existing, favorites) >= MAX_ITEMS) return { error: 'full' };
 
@@ -116,8 +115,9 @@ function addFavoriteBar(
  * Brings the favourites back for a new day, leaving other bars alone:
  * - a bar linked to a favourite stays where it is, emptied and in the favourite's saved color;
  * - a favourite with no bar gets a new empty one linked to it (other bars may move to make room).
- * Bars in `finishing` (playing the finish animation) aren't touched. A favourite whose name
- * another bar already uses is skipped. Stops adding when the bar limit or the screen is full.
+ * Bars in `finishing` (playing the finish animation) aren't touched: they finish and go, so
+ * their favourite gets a new bar too. A favourite whose name another bar already uses is
+ * skipped. Stops adding when the bar limit or the screen is full.
  */
 export function restoreFavorites(
   tasks: Task[],
@@ -138,8 +138,9 @@ export function restoreFavorites(
 
   const added: string[] = [];
   for (const fav of favorites) {
-    if (board.some((t) => t.favoriteId === fav.id) || titleError(fav.title, board)) continue;
-    if (board.length >= MAX_BARS) break;
+    const staying = board.filter((t) => !finishing.has(t.id));
+    if (staying.some((t) => t.favoriteId === fav.id) || titleError(fav.title, staying)) continue;
+    if (staying.length >= MAX_ITEMS) break;
     const r = addFavoriteBar(fav, undefined, area, board, rand, makeId(), now);
     if (!r) break;
     board = r.tasks;
