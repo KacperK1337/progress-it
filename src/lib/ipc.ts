@@ -25,12 +25,12 @@ export const ipc = {
       const raw = localStorage.getItem(BROWSER_KEY);
       if (raw) {
         const save = JSON.parse(raw) as Partial<SaveFile>;
-        return { version: SAVE_VERSION, tasks: save.tasks ?? [], favorites: save.favorites ?? [] };
+        return { version: SAVE_VERSION, tasks: save.tasks ?? [], dailyTasks: save.dailyTasks ?? [] };
       }
     } catch {
       // Broken or blocked storage: start empty.
     }
-    return { version: SAVE_VERSION, tasks: [], favorites: [] };
+    return { version: SAVE_VERSION, tasks: [], dailyTasks: [] };
   },
 
   async saveTasks(data: SaveFile): Promise<void> {

@@ -5,13 +5,13 @@
   import SettingsModal from './components/SettingsModal.svelte';
   import Toast from './components/Toast.svelte';
   import Toolbar from './components/Toolbar.svelte';
-  import { isFavorited } from './lib/favorites';
+  import { isDaily } from './lib/dailyTasks';
   import { createRegionSync, regionAt, type HitRegion } from './lib/hitRegions';
   import { inTauri, ipc } from './lib/ipc';
   import { BAR_HIT_PADDING, barRect, center, inflate, TOOLBAR } from './lib/layout';
   import { pickColor } from './lib/palette';
   import { taskStore } from './lib/tasks.svelte';
-  import { LIMIT_MESSAGE, MAX_ITEMS, type Favorite, type NewTaskInput, type Point, type Rect } from './lib/types';
+  import { LIMIT_MESSAGE, MAX_ITEMS, type DailyTask, type NewTaskInput, type Point, type Rect } from './lib/types';
 
   const TOOLBAR_ID = '__toolbar__';
   const MODAL_ID = '__modal__';
@@ -37,7 +37,7 @@
     w: toolbarWidth,
     h: toolbarHeight,
   });
-  // New bars that fly in one after another (Restore favourites), in list order.
+  // New bars that fly in one after another (New day), in list order.
   const freshOrder = $derived(taskStore.tasks.filter((t) => taskStore.fresh.has(t.id)).map((t) => t.id));
 
   // Parts of the screen that take the mouse. Everything else clicks through to the desktop.
@@ -87,21 +87,21 @@
     if (taskStore.add(input, area) === null) closeModal();
   }
 
-  function restoreFavorites() {
+  function startNewDay() {
     flyFrom = toolbar.addCenter();
-    const { placed, total } = taskStore.restoreFavorites(area);
-    if (placed < total) showToast(`Only ${placed} of ${total} favourites could be restored`);
+    const { placed, total } = taskStore.startNewDay(area);
+    if (placed < total) showToast(`Only ${placed} of ${total} daily tasks could be placed`);
   }
 
-  function toggleFavorite(id: string) {
-    if (!taskStore.toggleFavorite(id)) showToast(LIMIT_MESSAGE);
+  function toggleDaily(id: string) {
+    if (!taskStore.toggleDaily(id)) showToast(LIMIT_MESSAGE);
   }
 
-  function saveFavorites(next: Favorite[]) {
+  function saveDailyTasks(next: DailyTask[]) {
     flyFrom = toolbar.addCenter();
-    const missed = taskStore.saveFavorites(next, area);
+    const missed = taskStore.saveDailyTasks(next, area);
     closeModal();
-    if (missed > 0) showToast(`${missed} edited favourite${missed === 1 ? '' : 's'} didn't fit on this screen`);
+    if (missed > 0) showToast(`${missed} edited daily task${missed === 1 ? '' : 's'} didn't fit on this screen`);
   }
 
   async function refreshArea() {
@@ -140,7 +140,7 @@
     {index}
     {flyFrom}
     hovered={hoveredId === task.id}
-    favorited={isFavorited(task, taskStore.favorites)}
+    daily={isDaily(task, taskStore.dailyTasks)}
     celebrating={taskStore.celebrating.has(task.id)}
     fresh={taskStore.fresh.has(task.id)}
     flyDelay={Math.max(0, freshOrder.indexOf(task.id)) * FLY_STAGGER_MS}
@@ -149,7 +149,7 @@
     onwork={() => (taskStore.working ? taskStore.stopWork() : taskStore.startWork(task.id))}
     onundo={() => taskStore.undo(task.id)}
     ondelete={() => taskStore.remove(task.id)}
-    onfavorite={() => toggleFavorite(task.id)}
+    ondaily={() => toggleDaily(task.id)}
     oncelebrated={() => taskStore.remove(task.id)}
   />
 {/each}
@@ -163,10 +163,10 @@
   active={hoveredId === TOOLBAR_ID}
   canAdd={taskStore.used < MAX_ITEMS}
   canClear={taskStore.tasks.length > 0}
-  canRestore={taskStore.favorites.length > 0}
+  canStartDay={taskStore.dailyTasks.length > 0}
   onadd={() => openModal('new')}
   onclear={() => taskStore.clearAll()}
-  onrestore={restoreFavorites}
+  onnewday={startNewDay}
   onsettings={() => openModal('settings')}
 />
 
@@ -179,7 +179,7 @@
     origin={areaCenter}
     {area}
     tasks={taskStore.tasks}
-    favorites={taskStore.favorites}
+    dailyTasks={taskStore.dailyTasks}
     colorIndex={modalColor}
     onsubmit={createTask}
     oncancel={closeModal}
@@ -187,9 +187,9 @@
 {:else if modal === 'settings'}
   <SettingsModal
     origin={areaCenter}
-    favorites={taskStore.favorites}
+    dailyTasks={taskStore.dailyTasks}
     tasks={taskStore.tasks}
-    onsave={saveFavorites}
+    onsave={saveDailyTasks}
     oncancel={closeModal}
   />
 {/if}

@@ -10,7 +10,7 @@
     LIMITS,
     TITLE_MAX,
     toSegments,
-    type Favorite,
+    type DailyTask,
     type NewTaskInput,
     type Point,
     type Rect,
@@ -23,7 +23,7 @@
     origin,
     area,
     tasks,
-    favorites,
+    dailyTasks,
     colorIndex,
     onsubmit,
     oncancel,
@@ -32,8 +32,8 @@
     origin: Point;
     area: Rect;
     tasks: Task[];
-    /** Their names are taken too, so Restore favourites can always bring them back. */
-    favorites: Favorite[];
+    /** Their names are taken too, so New day can always bring them back. */
+    dailyTasks: DailyTask[];
     /** Color the new bar will get; the modal uses it as its accent. */
     colorIndex: number;
     onsubmit: (input: NewTaskInput) => void;
@@ -57,7 +57,7 @@
   // random each time keeps the answer stable, so the warning and Add don't flicker while
   // typing on a nearly full screen.
   const room = $derived(placeBar({ title: title.trim(), unit, segments }, area, tasks, seededRandom(1)) !== null);
-  const nameError = $derived(titleError(title, [...tasks, ...favorites]));
+  const nameError = $derived(titleError(title, [...tasks, ...dailyTasks]));
   const canGo = $derived(nameError === null && room);
   const sliderFill = $derived(((amount - limits.min) / (limits.max - limits.min)) * 100);
 
@@ -127,7 +127,7 @@
   />
   {#if nameError === 'taken'}
     <p id="new-bar-name-error" class="error" transition:fade={{ duration: 120 }}>
-      A bar or favourite already uses this name
+      A bar or daily task already uses this name
     </p>
   {/if}
 

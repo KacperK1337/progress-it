@@ -17,8 +17,8 @@ Click **Add new** in the toolbar at the top of your screen, type a task name and
 
 Press **Add** and the bar lands somewhere free on your desktop. The longer the task, the
 longer the bar. Names are up to 30 characters and must be different from bars already on
-screen and from your favourites. You can have up to 20 tasks, bars and favourites together
-(see Favourites). At the limit **Add new** turns off; hover it to see why.
+screen and from your daily tasks. You can have up to 20 tasks, bars and daily tasks together
+(see Daily tasks). At the limit **Add new** turns off; hover it to see why.
 
 When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 
@@ -39,26 +39,29 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 - **Right-click** a bar to take one segment back.
 - Click **×** on a bar to delete it.
 
-### Favourites (daily routine)
+### Daily tasks
 
-- Click **♥** on a bar to save it as a favourite (name, hours or times, and color).
-- Each morning, click **Restore favourites**: favourite bars already on screen are emptied
-  in place and missing favourites come back, empty and ready to go. Your other bars keep
-  their progress (they may move to make room).
-- Favourites count towards the 20 tasks limit: each favourite takes one place, with its bar
-  on screen or not, and each other bar takes one. With 10 favourites you can add 10 other bars.
-  When the limit is reached, Settings and the ♥ button say so too.
-- **⚙ Settings → Manage favourites** lets you rename them, change their length, switch
+Daily tasks are the things you do every day, like a workout or an hour of reading.
+
+- Click **Daily** on a bar to make it a daily task (name, hours or times, and color are saved).
+  The button turns yellow. Click it again to stop.
+- Each morning, click **New day**: daily task bars already on screen are emptied in place
+  and missing ones come back, empty and ready to go. Your other bars keep their progress
+  (they may move to make room).
+- Daily tasks count towards the 20 tasks limit: each daily task takes one place, with its bar
+  on screen or not, and each other bar takes one. With 10 daily tasks you can add 10 other bars.
+  When the limit is reached, Settings and the **Daily** button say so too.
+- **⚙ Settings → Manage daily tasks** lets you rename them, change their length, switch
   between hours and times, add new ones and remove old ones. Names must differ from every bar
   on screen too.
-- Changing the name, type or length of a favourite that is on screen replaces its bar with a
-  new, empty one in the same color: its progress starts over. Removing a favourite keeps its
+- Changing the name, type or length of a daily task that is on screen replaces its bar with a
+  new, empty one in the same color: its progress starts over. Removing a daily task keeps its
   bar as a normal bar.
 
 ### Other
 
 - **Clear all** removes every current bar.
-- Your bars and favourites are saved automatically and come back when the app starts.
+- Your bars and daily tasks are saved automatically and come back when the app starts.
 
 ## Install
 
