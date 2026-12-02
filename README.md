@@ -62,6 +62,8 @@ Daily tasks are the things you do every day, like a workout or an hour of readin
 
 - **Clear all** removes every current bar.
 - Your bars and daily tasks are saved automatically and come back when the app starts.
+- Everything is sized to fit your screen: on a smaller screen the bars, toolbar and menus
+  get a bit smaller, on a bigger one a bit bigger.
 
 ## Install
 

@@ -71,7 +71,15 @@
     </svg>
     Clear all
   </button>
-  <button type="button" disabled={!canStartDay} onclick={onnewday}>New day</button>
+  <button type="button" disabled={!canStartDay} onclick={onnewday}>
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="2.75" />
+      <path
+        d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06"
+      />
+    </svg>
+    New day
+  </button>
   <button type="button" class="icon" aria-label="Settings" onclick={onsettings}>
     <svg viewBox="0 0 24 24" class="gear" aria-hidden="true">
       <path
@@ -88,9 +96,9 @@
     z-index: 5;
     display: flex;
     align-items: center;
-    gap: 3px;
-    padding: 4px;
-    border-radius: 14px;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 18px;
     background: rgba(16, 18, 26, 0.86);
     border: 1px solid var(--border);
     box-shadow:
@@ -102,14 +110,14 @@
   button {
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 29px;
-    padding: 0 11px;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 13px;
     background: transparent;
     color: rgba(255, 255, 255, 0.86);
-    font-size: 10.8px;
+    font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
     transition:
@@ -157,18 +165,18 @@
 
   .tip {
     position: absolute;
-    top: calc(100% + 8px);
+    top: calc(100% + 10px);
     left: 0;
-    padding: 6px 9px;
-    border-radius: 8px;
+    padding: 7px 11px;
+    border-radius: 10px;
     background: rgba(16, 18, 26, 0.94);
     border: 1px solid var(--border);
     box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
     color: rgba(255, 255, 255, 0.86);
-    font-size: 10px;
+    font-size: 12.5px;
     font-weight: 500;
     opacity: 0;
-    transform: translateY(-3px);
+    transform: translateY(-4px);
     pointer-events: none;
     transition:
       opacity 0.15s,
@@ -181,14 +189,14 @@
   }
 
   .icon {
-    width: 29px;
+    width: 36px;
     padding: 0;
     justify-content: center;
   }
 
   svg {
-    width: 13px;
-    height: 13px;
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
     fill: none;
     stroke: currentColor;
@@ -198,8 +206,8 @@
   }
 
   .icon svg {
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
   }
 
   svg.gear {

@@ -116,7 +116,7 @@ describe('createTask', () => {
 
 describe('createTask with daily tasks', () => {
   const dailies = (n: number): DailyTask[] =>
-    Array.from({ length: n }, (_, i) => ({ id: `f${i}`, title: `Daily ${i}`, unit: 'times', segments: 2 }));
+    Array.from({ length: n }, (_, i) => ({ id: `d${i}`, title: `Daily ${i}`, unit: 'times', segments: 2 }));
   const input = { title: 'New', unit: 'times', amount: 1, colorIndex: 0 } as const;
 
   it('shares the limit with daily tasks', () => {
@@ -130,7 +130,7 @@ describe('createTask with daily tasks', () => {
   });
 
   it("counts a daily task's bar on screen once", () => {
-    const bars = board(MAX_ITEMS - 1).map((t, i) => (i < 5 ? { ...t, dailyId: `f${i}` } : t));
+    const bars = board(MAX_ITEMS - 1).map((t, i) => (i < 5 ? { ...t, dailyId: `d${i}` } : t));
     // 5 daily tasks (all on screen) + 14 other bars = 19 places.
     expect('task' in createTask(input, AREA, bars, dailies(5))).toBe(true);
     // One more daily task, not on screen, takes the last place.
@@ -156,14 +156,14 @@ describe('placeBar', () => {
 describe('startNewDay', () => {
   it('makes an empty linked bar per daily task with different colors', () => {
     const dailies: DailyTask[] = [
-      { id: 'f1', title: 'Gym', unit: 'times', segments: 3 },
-      { id: 'f2', title: 'Learn Java', unit: 'hours', segments: 8 },
+      { id: 'd1', title: 'Gym', unit: 'times', segments: 3 },
+      { id: 'd2', title: 'Learn Java', unit: 'hours', segments: 8 },
     ];
     let n = 0;
     const r = startNewDay([], dailies, AREA, new Set(), Math.random, () => `t${n++}`);
     expect(r.tasks.map((t) => [t.title, t.done, t.dailyId])).toEqual([
-      ['Gym', 0, 'f1'],
-      ['Learn Java', 0, 'f2'],
+      ['Gym', 0, 'd1'],
+      ['Learn Java', 0, 'd2'],
     ]);
     expect(r.added).toEqual(['t0', 't1']);
     expect(r.reset).toEqual([]);
@@ -173,24 +173,24 @@ describe('startNewDay', () => {
 
   it("uses each daily task's saved color", () => {
     const dailies: DailyTask[] = [
-      { id: 'f1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 4 },
-      { id: 'f2', title: 'Read', unit: 'times', segments: 2, colorIndex: 4 },
-      { id: 'f3', title: 'Walk', unit: 'times', segments: 2, colorIndex: 11 },
+      { id: 'd1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 4 },
+      { id: 'd2', title: 'Read', unit: 'times', segments: 2, colorIndex: 4 },
+      { id: 'd3', title: 'Walk', unit: 'times', segments: 2, colorIndex: 11 },
     ];
     expect(startNewDay([], dailies, AREA).tasks.map((t) => t.colorIndex)).toEqual([4, 4, 11]);
   });
 
   it('keeps bars that are not daily tasks as they are', () => {
     const other = make({ id: 'a', title: 'Taxes', done: 2, x: 100, y: 300 });
-    const r = startNewDay([other], [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
+    const r = startNewDay([other], [{ id: 'd1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
     expect(r.tasks[0]).toEqual(other);
     expect(r.tasks.map((t) => t.title)).toEqual(['Taxes', 'Gym']);
     noOverlaps(r.tasks);
   });
 
   it('empties daily task bars in place instead of adding them again', () => {
-    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 1, dailyId: 'f1' });
-    const dailies: DailyTask[] = [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 7 }];
+    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 1, dailyId: 'd1' });
+    const dailies: DailyTask[] = [{ id: 'd1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 7 }];
     const r = startNewDay([gym], dailies, AREA);
     expect(r.tasks).toEqual([{ ...gym, done: 0, colorIndex: 7 }]);
     expect(r.reset).toEqual(['a']);
@@ -198,26 +198,26 @@ describe('startNewDay', () => {
   });
 
   it('keeps the bar color when the daily task has none saved', () => {
-    const gym = make({ id: 'a', title: 'Gym', done: 1, colorIndex: 3, dailyId: 'f1' });
-    const r = startNewDay([gym], [{ id: 'f1', title: 'Gym', unit: 'hours', segments: 4 }], AREA);
+    const gym = make({ id: 'a', title: 'Gym', done: 1, colorIndex: 3, dailyId: 'd1' });
+    const r = startNewDay([gym], [{ id: 'd1', title: 'Gym', unit: 'hours', segments: 4 }], AREA);
     expect(r.tasks[0].colorIndex).toBe(3);
   });
 
   it('skips a daily task whose name another bar uses, leaving that bar alone', () => {
     const gym = make({ id: 'a', title: 'gym', done: 1 });
-    const r = startNewDay([gym], [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
+    const r = startNewDay([gym], [{ id: 'd1', title: 'Gym', unit: 'times', segments: 3 }], AREA);
     expect(r.tasks).toEqual([gym]);
     expect(r.added).toEqual([]);
   });
 
   it('lets finishing bars finish and gives their daily task a new bar', () => {
-    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 3, dailyId: 'f1' });
-    const dailies: DailyTask[] = [{ id: 'f1', title: 'Gym', unit: 'times', segments: 3 }];
+    const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 3, dailyId: 'd1' });
+    const dailies: DailyTask[] = [{ id: 'd1', title: 'Gym', unit: 'times', segments: 3 }];
     const r = startNewDay([gym], dailies, AREA, new Set(['a']), Math.random, () => 'new');
     expect(r.tasks[0]).toEqual(gym);
     expect(r.tasks.map((t) => [t.id, t.done, t.dailyId])).toEqual([
-      ['a', 3, 'f1'],
-      ['new', 0, 'f1'],
+      ['a', 3, 'd1'],
+      ['new', 0, 'd1'],
     ]);
     expect(r.reset).toEqual([]);
     expect(r.added).toEqual(['new']);
@@ -226,12 +226,12 @@ describe('startNewDay', () => {
 
   it('never goes past the bar limit, even for an old save over the shared limit', () => {
     const dailies: DailyTask[] = [
-      { id: 'f1', title: 'Gym', unit: 'times', segments: 1 },
-      { id: 'f2', title: 'Read', unit: 'times', segments: 1 },
+      { id: 'd1', title: 'Gym', unit: 'times', segments: 1 },
+      { id: 'd2', title: 'Read', unit: 'times', segments: 1 },
     ];
     const r = startNewDay(board(MAX_ITEMS - 1), dailies, AREA);
     expect(r.tasks).toHaveLength(MAX_ITEMS);
-    expect(r.tasks.at(-1)?.dailyId).toBe('f1');
+    expect(r.tasks.at(-1)?.dailyId).toBe('d1');
     expect(r.added).toHaveLength(1);
     noOverlaps(r.tasks);
   });
@@ -240,7 +240,7 @@ describe('startNewDay', () => {
     const small: Rect = { x: 0, y: 0, w: 1440, h: 300 };
     const others = board(2, small);
     const dailies: DailyTask[] = Array.from({ length: 6 }, (_, i) => ({
-      id: `f${i}`,
+      id: `d${i}`,
       title: `Daily ${i}`,
       unit: 'hours',
       segments: 16,
@@ -254,10 +254,10 @@ describe('startNewDay', () => {
 });
 
 describe('applyDailyEdits', () => {
-  const gymDaily: DailyTask = { id: 'f1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 2 };
-  const readDaily: DailyTask = { id: 'f2', title: 'Read', unit: 'hours', segments: 4 };
-  const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 5, dailyId: 'f1' });
-  const read = make({ id: 'b', title: 'Read', done: 1, x: 50, y: 300, dailyId: 'f2' });
+  const gymDaily: DailyTask = { id: 'd1', title: 'Gym', unit: 'times', segments: 3, colorIndex: 2 };
+  const readDaily: DailyTask = { id: 'd2', title: 'Read', unit: 'hours', segments: 4 };
+  const gym = make({ id: 'a', title: 'Gym', unit: 'times', segments: 3, done: 2, colorIndex: 5, dailyId: 'd1' });
+  const read = make({ id: 'b', title: 'Read', done: 1, x: 50, y: 300, dailyId: 'd2' });
   const taxes = make({ id: 'c', title: 'Taxes', done: 1, x: 50, y: 550 });
 
   it('replaces the bar of an edited daily task with an empty one in the same color', () => {
@@ -274,9 +274,9 @@ describe('applyDailyEdits', () => {
     expect(r.removed).toEqual(['a']);
     expect(r.added).toEqual(['new']);
     expect(r.tasks.map((t) => [t.id, t.title, t.unit, t.segments, t.done, t.colorIndex, t.dailyId])).toEqual([
-      ['b', 'Read', 'hours', 4, 1, 0, 'f2'],
+      ['b', 'Read', 'hours', 4, 1, 0, 'd2'],
       ['c', 'Taxes', 'hours', 4, 1, 0, undefined],
-      ['new', 'Running', 'hours', 6, 0, 5, 'f1'],
+      ['new', 'Running', 'hours', 6, 0, 5, 'd1'],
     ]);
     noOverlaps(r.tasks);
   });
@@ -286,7 +286,7 @@ describe('applyDailyEdits', () => {
     const r = applyDailyEdits(
       tasks,
       [gymDaily, readDaily],
-      [gymDaily, readDaily, { id: 'f3', title: 'Walk', unit: 'times', segments: 2 }],
+      [gymDaily, readDaily, { id: 'd3', title: 'Walk', unit: 'times', segments: 2 }],
       AREA,
     );
     expect(r.tasks).toEqual(tasks);
@@ -312,7 +312,7 @@ describe('applyDailyEdits', () => {
     const small: Rect = { x: 0, y: 0, w: 1440, h: 300 };
     const others = board(2, small);
     const dailies: DailyTask[] = Array.from({ length: 6 }, (_, i) => ({
-      id: `f${i}`,
+      id: `d${i}`,
       title: `Daily ${i}`,
       unit: 'times',
       segments: 1,

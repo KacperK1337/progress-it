@@ -196,11 +196,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let storage = Storage::new(dir.path().join("nested").join("tasks.json"));
         let mut linked = task("b", 10, 0);
-        linked.daily_id = Some("f1".into());
+        linked.daily_id = Some("d1".into());
         let save = SaveFile {
             version: SAVE_VERSION,
             tasks: vec![task("a", 4, 1), linked],
-            daily_tasks: vec![daily_task("f1", "Gym")],
+            daily_tasks: vec![daily_task("d1", "Gym")],
         };
         storage.save(&save).unwrap();
         assert_eq!(storage.load(), save);
@@ -216,15 +216,15 @@ mod tests {
         assert!(!json.contains("dailyId"));
 
         let mut linked = task("b", 4, 0);
-        linked.daily_id = Some("f1".into());
+        linked.daily_id = Some("d1".into());
         let save = SaveFile {
             version: SAVE_VERSION,
             tasks: vec![linked],
-            daily_tasks: vec![daily_task("f1", "Gym")],
+            daily_tasks: vec![daily_task("d1", "Gym")],
         };
         let json = serde_json::to_string(&save).unwrap();
         assert!(json.contains("\"dailyTasks\":["));
-        assert!(json.contains("\"dailyId\":\"f1\""));
+        assert!(json.contains("\"dailyId\":\"d1\""));
     }
 
     #[test]
@@ -238,6 +238,23 @@ mod tests {
         .unwrap();
         let save = Storage::new(path).load();
         assert_eq!(save.version, SAVE_VERSION);
+        assert_eq!(save.tasks.len(), 1);
+        assert_eq!(save.tasks[0].daily_id, None);
+        assert!(save.daily_tasks.is_empty());
+    }
+
+    #[test]
+    fn keeps_bars_of_a_save_with_favourites() {
+        // Saves from before daily tasks used `favorites` and `favoriteId`. Those are dropped,
+        // but the bars must still load.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.json");
+        fs::write(
+            &path,
+            r#"{"version":2,"tasks":[{"id":"a","title":"Gym","unit":"times","segments":3,"done":1,"colorIndex":0,"x":1,"y":2,"createdAt":3,"favoriteId":"f1"}],"favorites":[{"id":"f1","title":"Gym","unit":"times","segments":3}]}"#,
+        )
+        .unwrap();
+        let save = Storage::new(path).load();
         assert_eq!(save.tasks.len(), 1);
         assert_eq!(save.tasks[0].daily_id, None);
         assert!(save.daily_tasks.is_empty());

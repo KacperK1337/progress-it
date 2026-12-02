@@ -409,16 +409,17 @@
   }
 
   /* X and Daily buttons on the top-left corner, side by side, always shown.
-     The top must stay inside BAR_HIT_PADDING (layout.ts), or the buttons can't be clicked. */
+     They must stay inside BAR_HIT_PADDING (layout.ts), even when scaled up on hover,
+     or their edges can't be clicked. */
   .corner {
     position: absolute;
-    top: -14px;
-    left: -8px;
+    top: -11px;
+    left: -11px;
     z-index: 3;
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.28);
@@ -441,8 +442,8 @@
   }
 
   .corner svg {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     fill: none;
     stroke: #fff;
     stroke-width: 1.8;
@@ -452,12 +453,12 @@
 
   /* Wider than the X: a pill reading "Daily", yellow once the bar is a daily task. */
   .daily {
-    left: 18px;
+    left: 22px;
     width: auto;
-    padding: 0 8px;
-    border-radius: 11px;
+    padding: 0 10px;
+    border-radius: 14px;
     color: rgba(255, 255, 255, 0.78);
-    font-size: 9.2px;
+    font-size: 11.5px;
     font-weight: 700;
     letter-spacing: 0.02em;
     transition:

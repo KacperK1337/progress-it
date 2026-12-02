@@ -228,15 +228,15 @@
   .card {
     position: absolute;
     z-index: 101;
-    width: 480px;
-    max-height: min(544px, calc(100vh - 80px));
+    width: 600px;
+    max-height: min(680px, calc(100vh - 80px));
     box-sizing: border-box;
     transform: translate(-50%, -50%);
     display: flex;
     flex-direction: column;
-    gap: 13px;
-    padding: 18px;
-    border-radius: 16px;
+    gap: 16px;
+    padding: 22px;
+    border-radius: 20px;
     background: var(--surface);
     border: 1px solid var(--border);
     box-shadow:
@@ -247,14 +247,14 @@
 
   h2 {
     margin: 0;
-    font-size: 13.6px;
+    font-size: 17px;
     font-weight: 700;
   }
 
   section {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     min-height: 0;
   }
 
@@ -266,24 +266,24 @@
 
   h3 {
     margin: 0;
-    font-size: 11.2px;
+    font-size: 14px;
     font-weight: 700;
   }
 
   .count {
-    font-size: 9.6px;
+    font-size: 12px;
     color: var(--text-dim);
     font-variant-numeric: tabular-nums;
   }
 
   .info {
     margin: 0;
-    padding: 8px 10px;
-    border-radius: 9px;
+    padding: 10px 12px;
+    border-radius: 11px;
     /* Calm blue: this is just information. */
     background: rgba(58, 134, 255, 0.1);
     border: 1px solid rgba(58, 134, 255, 0.35);
-    font-size: 10px;
+    font-size: 12.5px;
     line-height: 1.45;
     color: rgba(255, 255, 255, 0.78);
   }
@@ -296,7 +296,7 @@
   .list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     min-height: 0;
     overflow-y: auto;
     padding: 2px;
@@ -307,26 +307,26 @@
     display: grid;
     grid-template-columns: 1fr auto auto auto;
     align-items: start;
-    gap: 6px;
+    gap: 8px;
   }
 
   .name-cell {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     min-width: 0;
   }
 
   .name {
-    height: 29px;
+    height: 36px;
     box-sizing: border-box;
-    padding: 0 9px;
-    border-radius: 8px;
+    padding: 0 11px;
+    border-radius: 10px;
     border: 1px solid var(--border);
     background: var(--surface-raised);
     color: var(--text);
     font: inherit;
-    font-size: 10.8px;
+    font-size: 13.5px;
     outline: none;
     user-select: text;
     -webkit-user-select: text;
@@ -349,21 +349,21 @@
   }
 
   .error {
-    font-size: 9.2px;
+    font-size: 11.5px;
     color: #ffb4b4;
   }
 
   .stepper {
     display: flex;
     align-items: center;
-    gap: 3px;
-    height: 29px;
+    gap: 4px;
+    height: 36px;
   }
 
   .amount {
-    min-width: 35px;
+    min-width: 44px;
     text-align: center;
-    font-size: 10.8px;
+    font-size: 13.5px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -372,8 +372,8 @@
   .remove {
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border-radius: 50%;
     border: 1px solid var(--border);
@@ -401,9 +401,9 @@
   }
 
   .remove {
-    width: 29px;
-    height: 29px;
-    border-radius: 8px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
     color: var(--text-dim);
   }
 
@@ -414,8 +414,8 @@
   }
 
   svg {
-    width: 12px;
-    height: 12px;
+    width: 15px;
+    height: 15px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -425,11 +425,11 @@
 
   .empty {
     margin: 0;
-    padding: 14px;
+    padding: 18px;
     text-align: center;
-    border-radius: 9px;
+    border-radius: 11px;
     border: 1px dashed var(--border);
-    font-size: 10.4px;
+    font-size: 13px;
     color: var(--text-dim);
   }
 
@@ -437,13 +437,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 30px;
-    border-radius: 9px;
+    gap: 7px;
+    height: 38px;
+    border-radius: 11px;
     border: 1px dashed rgba(255, 255, 255, 0.22);
     background: transparent;
     color: var(--text-dim);
-    font-size: 10.4px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
     transition:
@@ -464,7 +464,7 @@
   .actions {
     display: flex;
     justify-content: flex-end;
-    gap: 6px;
+    gap: 8px;
   }
 
   /* Why Save is off; sits on the left, buttons stay on the right. */
@@ -474,10 +474,10 @@
   }
 
   .actions button {
-    padding: 8px 14px;
-    border-radius: 9px;
+    padding: 10px 18px;
+    border-radius: 11px;
     border: 0;
-    font-size: 11.2px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     transition:
@@ -501,7 +501,7 @@
   }
 
   .save {
-    min-width: 67px;
+    min-width: 84px;
     background: #fff;
     color: #10121a;
   }

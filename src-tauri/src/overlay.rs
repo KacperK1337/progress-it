@@ -10,7 +10,15 @@ use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize
 use crate::hit_test::{Geometry, HitState};
 use crate::platform;
 
-/// Rectangle in logical pixels, relative to the overlay window.
+/// Logical screen size the UI is designed for. Smaller and bigger screens zoom the whole UI
+/// (see `ui_scale`), so it takes up about the same share of the screen everywhere.
+const DESIGN_SIZE: (f64, f64) = (2400.0, 1350.0);
+/// How far the UI may shrink. Below this, text gets too small to read.
+const MIN_UI_SCALE: f64 = 0.7;
+/// How far the UI may grow on big screens.
+const MAX_UI_SCALE: f64 = 1.2;
+
+/// Rectangle in CSS pixels, relative to the overlay window.
 #[derive(Serialize, Clone, Copy, Debug)]
 pub struct Rect {
     pub x: f64,
@@ -41,6 +49,38 @@ fn signature(m: &Monitor) -> DisplaySignature {
     }
 }
 
+/// Zoom for the whole UI on a screen of `w` x `h` logical pixels: 1 at `DESIGN_SIZE`,
+/// following the side that fits worse, kept between `MIN_UI_SCALE` and `MAX_UI_SCALE`.
+/// Rounded to whole percents, so tiny resolution differences don't change it.
+pub fn ui_scale(w: f64, h: f64) -> f64 {
+    let fit = (w / DESIGN_SIZE.0).min(h / DESIGN_SIZE.1);
+    if !fit.is_finite() {
+        return 1.0;
+    }
+    (fit.clamp(MIN_UI_SCALE, MAX_UI_SCALE) * 100.0).round() / 100.0
+}
+
+/// UI zoom for monitor `m`, from its size in logical pixels.
+fn monitor_ui_scale(m: &Monitor) -> f64 {
+    let os = m.scale_factor();
+    let size = m.size();
+    ui_scale(size.width as f64 / os, size.height as f64 / os)
+}
+
+/// Physical pixels per CSS pixel on `m`: the OS scale factor times the UI zoom.
+/// The OS factor handles pixel density; the zoom handles screen size.
+fn css_scale(m: &Monitor) -> f64 {
+    m.scale_factor() * monitor_ui_scale(m)
+}
+
+/// Zooms the webview so the UI fits the primary monitor. CSS pixels then match `css_scale`.
+pub fn apply_zoom(window: &WebviewWindow) {
+    let Ok(Some(monitor)) = window.primary_monitor() else {
+        return;
+    };
+    let _ = window.set_zoom(monitor_ui_scale(&monitor));
+}
+
 /// Places the window over the whole primary monitor and puts it on the desktop layer.
 pub fn init(window: &WebviewWindow) {
     let _ = window.set_ignore_cursor_events(true);
@@ -59,12 +99,13 @@ fn fit_to_primary(window: &WebviewWindow) {
     // after positioning would push the top of the window off screen.
     let _ = window.set_size(PhysicalSize::new(size.width, size.height));
     let _ = window.set_position(PhysicalPosition::new(pos.x, pos.y));
+    apply_zoom(window);
 
     let app = window.app_handle();
     app.state::<HitState>().set_geometry(Geometry {
         x: pos.x as f64,
         y: pos.y as f64,
-        scale: monitor.scale_factor(),
+        scale: css_scale(&monitor),
     });
     *app.state::<DisplayState>().0.lock().unwrap() = Some(signature(&monitor));
 }
@@ -85,7 +126,7 @@ pub fn refit_if_display_changed(app: &AppHandle, window: &WebviewWindow) {
 /// Usable part of the primary monitor (no menu bar, Dock or taskbar), in overlay coordinates.
 pub fn work_area(window: &WebviewWindow) -> Option<Rect> {
     let monitor = window.primary_monitor().ok()??;
-    let scale = monitor.scale_factor();
+    let scale = css_scale(&monitor);
     let origin = monitor.position();
     let work = monitor.work_area();
     Some(Rect {
@@ -128,5 +169,42 @@ pub fn set_modal_mode(window: &WebviewWindow, open: bool) {
         let _ = window.set_focus();
     } else {
         platform::set_desktop_layer(window);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ui_scale_is_one_at_the_design_size() {
+        assert_eq!(ui_scale(2400.0, 1350.0), 1.0);
+    }
+
+    #[test]
+    fn ui_scale_follows_the_side_that_fits_worse() {
+        // 16:10 laptop: the width is the tighter side.
+        assert_eq!(ui_scale(2160.0, 1400.0), 0.9);
+        // Wide screen: the height is the tighter side.
+        assert_eq!(ui_scale(3200.0, 1485.0), 1.1);
+    }
+
+    #[test]
+    fn ui_scale_on_common_screens() {
+        // 24" monitor at "looks like 2048x1152".
+        assert_eq!(ui_scale(2048.0, 1152.0), 0.85);
+        assert_eq!(ui_scale(1920.0, 1080.0), 0.8);
+    }
+
+    #[test]
+    fn ui_scale_stays_within_limits() {
+        assert_eq!(ui_scale(1280.0, 720.0), MIN_UI_SCALE);
+        assert_eq!(ui_scale(3840.0, 2160.0), MAX_UI_SCALE);
+    }
+
+    #[test]
+    fn ui_scale_handles_odd_sizes() {
+        assert_eq!(ui_scale(0.0, 0.0), MIN_UI_SCALE);
+        assert_eq!(ui_scale(f64::NAN, f64::NAN), 1.0);
     }
 }
