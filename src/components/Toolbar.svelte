@@ -7,12 +7,12 @@
     active,
     canAdd,
     canClear,
-    canRestore,
+    canStartDay,
     width = $bindable(0),
     height = $bindable(0),
     onadd,
     onclear,
-    onrestore,
+    onnewday,
     onsettings,
   }: {
     x: number;
@@ -21,12 +21,12 @@
     active: boolean;
     canAdd: boolean;
     canClear: boolean;
-    canRestore: boolean;
+    canStartDay: boolean;
     width?: number;
     height?: number;
     onadd: () => void;
     onclear: () => void;
-    onrestore: () => void;
+    onnewday: () => void;
     onsettings: () => void;
   } = $props();
 
@@ -71,13 +71,14 @@
     </svg>
     Clear all
   </button>
-  <button type="button" disabled={!canRestore} onclick={onrestore}>
+  <button type="button" disabled={!canStartDay} onclick={onnewday}>
     <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="2.75" />
       <path
-        d="M8 13.5S2.5 10.2 2.5 6.3C2.5 4.6 3.8 3.3 5.4 3.3c1.1 0 2 .6 2.6 1.5.6-.9 1.5-1.5 2.6-1.5 1.6 0 2.9 1.3 2.9 3 0 3.9-5.5 7.2-5.5 7.2z"
+        d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06"
       />
     </svg>
-    Restore favourites
+    New day
   </button>
   <button type="button" class="icon" aria-label="Settings" onclick={onsettings}>
     <svg viewBox="0 0 24 24" class="gear" aria-hidden="true">

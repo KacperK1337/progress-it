@@ -38,6 +38,8 @@ fn get_work_area(window: WebviewWindow) -> Option<Rect> {
 /// The frontend calls this once its first frame is ready, so the window never flashes empty.
 #[tauri::command]
 fn overlay_ready(window: WebviewWindow, hit: State<HitState>) {
+    // Zoom again in case the page load reset the zoom set at startup.
+    overlay::apply_zoom(&window);
     let _ = window.show();
     // Showing can reset the level on some systems, so apply it again.
     platform::set_desktop_layer(&window);

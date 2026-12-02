@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 pub const SAVE_VERSION: u32 = 2;
-/// Most bars on screen, and most favourites. Mirrors `MAX_ITEMS` in src/lib/types.ts;
+/// Most bars on screen, and most daily tasks. Mirrors `MAX_ITEMS` in src/lib/types.ts;
 /// change both together.
 pub const MAX_ITEMS: usize = 20;
 /// Longest bar. Mirrors the widest `LIMITS` entry in src/lib/types.ts (8 h at one
@@ -32,31 +32,32 @@ pub struct Task {
     pub x: f64,
     pub y: f64,
     pub created_at: f64,
-    /// The favourite this bar was made from or saved as. Cleared when that favourite changes.
+    /// The daily task this bar was made from or saved as. Cleared when that daily task changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub favorite_id: Option<String>,
+    pub daily_id: Option<String>,
 }
 
-/// A saved bar template for daily routines.
+/// A saved bar template that comes back empty every new day.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct Favorite {
+pub struct DailyTask {
     pub id: String,
     pub title: String,
     pub unit: Unit,
     pub segments: u32,
-    /// Bar color used when restoring. Missing in favourites saved before colors were kept.
+    /// Bar color used on a new day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_index: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct SaveFile {
     pub version: u32,
     pub tasks: Vec<Task>,
-    /// Missing in version 1 files.
+    /// Missing in old saves; the default keeps their bars instead of dropping the whole file.
     #[serde(default)]
-    pub favorites: Vec<Favorite>,
+    pub daily_tasks: Vec<DailyTask>,
 }
 
 impl Default for SaveFile {
@@ -64,7 +65,7 @@ impl Default for SaveFile {
         Self {
             version: SAVE_VERSION,
             tasks: Vec::new(),
-            favorites: Vec::new(),
+            daily_tasks: Vec::new(),
         }
     }
 }
@@ -109,9 +110,9 @@ impl Storage {
     }
 }
 
-/// Drops tasks and favourites that can't be used, duplicate names, and anything over
+/// Drops tasks and daily tasks that can't be used, duplicate names, and anything over
 /// the limit. The same rules apply to both: the frontend never makes a bar or a
-/// favourite without a name, or two with the same one.
+/// daily task without a name, or two with the same one.
 fn sanitize(mut save: SaveFile) -> SaveFile {
     save.version = SAVE_VERSION;
 
@@ -122,9 +123,9 @@ fn sanitize(mut save: SaveFile) -> SaveFile {
     save.tasks.truncate(MAX_ITEMS);
 
     let mut seen = std::collections::HashSet::new();
-    save.favorites
-        .retain(|f| usable(&f.title, f.segments, &mut seen));
-    save.favorites.truncate(MAX_ITEMS);
+    save.daily_tasks
+        .retain(|d| usable(&d.title, d.segments, &mut seen));
+    save.daily_tasks.truncate(MAX_ITEMS);
     save
 }
 
@@ -169,12 +170,12 @@ mod tests {
             x: 10.0,
             y: 20.0,
             created_at: 1.0,
-            favorite_id: None,
+            daily_id: None,
         }
     }
 
-    fn favorite(id: &str, title: &str) -> Favorite {
-        Favorite {
+    fn daily_task(id: &str, title: &str) -> DailyTask {
+        DailyTask {
             id: id.into(),
             title: title.into(),
             unit: Unit::Times,
@@ -195,11 +196,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let storage = Storage::new(dir.path().join("nested").join("tasks.json"));
         let mut linked = task("b", 10, 0);
-        linked.favorite_id = Some("f1".into());
+        linked.daily_id = Some("d1".into());
         let save = SaveFile {
             version: SAVE_VERSION,
             tasks: vec![task("a", 4, 1), linked],
-            favorites: vec![favorite("f1", "Gym")],
+            daily_tasks: vec![daily_task("d1", "Gym")],
         };
         storage.save(&save).unwrap();
         assert_eq!(storage.load(), save);
@@ -212,11 +213,22 @@ mod tests {
         assert!(json.contains("\"colorIndex\":2"));
         assert!(json.contains("\"createdAt\":1.0"));
         assert!(json.contains("\"unit\":\"hours\""));
-        assert!(!json.contains("favoriteId"));
+        assert!(!json.contains("dailyId"));
+
+        let mut linked = task("b", 4, 0);
+        linked.daily_id = Some("d1".into());
+        let save = SaveFile {
+            version: SAVE_VERSION,
+            tasks: vec![linked],
+            daily_tasks: vec![daily_task("d1", "Gym")],
+        };
+        let json = serde_json::to_string(&save).unwrap();
+        assert!(json.contains("\"dailyTasks\":["));
+        assert!(json.contains("\"dailyId\":\"d1\""));
     }
 
     #[test]
-    fn reads_version_1_files() {
+    fn keeps_bars_of_a_save_without_daily_tasks() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("tasks.json");
         fs::write(
@@ -227,25 +239,47 @@ mod tests {
         let save = Storage::new(path).load();
         assert_eq!(save.version, SAVE_VERSION);
         assert_eq!(save.tasks.len(), 1);
-        assert_eq!(save.tasks[0].favorite_id, None);
-        assert!(save.favorites.is_empty());
+        assert_eq!(save.tasks[0].daily_id, None);
+        assert!(save.daily_tasks.is_empty());
     }
 
     #[test]
-    fn drops_duplicate_favourite_names() {
+    fn keeps_bars_of_a_save_with_favourites() {
+        // Saves from before daily tasks used `favorites` and `favoriteId`. Those are dropped,
+        // but the bars must still load.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.json");
+        fs::write(
+            &path,
+            r#"{"version":2,"tasks":[{"id":"a","title":"Gym","unit":"times","segments":3,"done":1,"colorIndex":0,"x":1,"y":2,"createdAt":3,"favoriteId":"f1"}],"favorites":[{"id":"f1","title":"Gym","unit":"times","segments":3}]}"#,
+        )
+        .unwrap();
+        let save = Storage::new(path).load();
+        assert_eq!(save.tasks.len(), 1);
+        assert_eq!(save.tasks[0].daily_id, None);
+        assert!(save.daily_tasks.is_empty());
+    }
+
+    #[test]
+    fn drops_duplicate_daily_task_names() {
         let dir = tempfile::tempdir().unwrap();
         let storage = Storage::new(dir.path().join("tasks.json"));
         let save = SaveFile {
             version: SAVE_VERSION,
             tasks: vec![],
-            favorites: vec![
-                favorite("1", "Gym"),
-                favorite("2", " gym "),
-                favorite("3", "Read"),
+            daily_tasks: vec![
+                daily_task("1", "Gym"),
+                daily_task("2", " gym "),
+                daily_task("3", "Read"),
             ],
         };
         storage.save(&save).unwrap();
-        let ids: Vec<_> = storage.load().favorites.into_iter().map(|f| f.id).collect();
+        let ids: Vec<_> = storage
+            .load()
+            .daily_tasks
+            .into_iter()
+            .map(|d| d.id)
+            .collect();
         assert_eq!(ids, vec!["1", "3"]);
     }
 
@@ -275,7 +309,7 @@ mod tests {
                 task("empty", 0, 0),
                 task("huge", 40, 0),
             ],
-            favorites: vec![],
+            daily_tasks: vec![],
         };
         storage.save(&save).unwrap();
         let ids: Vec<_> = storage.load().tasks.into_iter().map(|t| t.id).collect();
@@ -294,7 +328,7 @@ mod tests {
                 named_task("3", "  ", 4, 0),
                 named_task("4", "Read", 4, 0),
             ],
-            favorites: vec![],
+            daily_tasks: vec![],
         };
         storage.save(&save).unwrap();
         let ids: Vec<_> = storage.load().tasks.into_iter().map(|t| t.id).collect();

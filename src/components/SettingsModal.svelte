@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { favoriteErrors, itemsAfterEdit } from '../lib/favorites';
+  import { dailyErrors, itemsAfterEdit } from '../lib/dailyTasks';
   import { pickColor } from '../lib/palette';
   import { popIn, popOut } from '../lib/transitions';
   import {
@@ -12,7 +12,7 @@
     segmentsToAmount,
     TITLE_MAX,
     toSegments,
-    type Favorite,
+    type DailyTask,
     type Point,
     type Task,
     type Unit,
@@ -21,21 +21,21 @@
 
   let {
     origin,
-    favorites,
+    dailyTasks,
     tasks,
     onsave,
     oncancel,
   }: {
     /** Center of the screen; the card is placed here. */
     origin: Point;
-    favorites: Favorite[];
-    /** Bars on screen. They share the `MAX_ITEMS` limit with favourites. */
+    dailyTasks: DailyTask[];
+    /** Bars on screen. They share the `MAX_ITEMS` limit with daily tasks. */
     tasks: Task[];
-    onsave: (favorites: Favorite[]) => void;
+    onsave: (dailyTasks: DailyTask[]) => void;
     oncancel: () => void;
   } = $props();
 
-  /** Editable copy of a favourite. Each type keeps its own amount, like the create modal. */
+  /** Editable copy of a daily task. Each type keeps its own amount, like the create modal. */
   interface Row {
     id: string;
     title: string;
@@ -44,36 +44,36 @@
     colorIndex: number | undefined;
   }
 
-  function toRow(f: Favorite): Row {
+  function toRow(d: DailyTask): Row {
     const amounts: Record<Unit, number> = { hours: LIMITS.hours.initial, times: LIMITS.times.initial };
-    amounts[f.unit] = segmentsToAmount(f.unit, f.segments);
-    return { id: f.id, title: f.title, unit: f.unit, amounts, colorIndex: f.colorIndex };
+    amounts[d.unit] = segmentsToAmount(d.unit, d.segments);
+    return { id: d.id, title: d.title, unit: d.unit, amounts, colorIndex: d.colorIndex };
   }
 
-  function toFavorite(r: Row): Favorite {
-    const fav: Favorite = {
+  function toDaily(r: Row): DailyTask {
+    const daily: DailyTask = {
       id: r.id,
       title: r.title.trim(),
       unit: r.unit,
       segments: toSegments(r.unit, r.amounts[r.unit]),
     };
-    if (r.colorIndex !== undefined) fav.colorIndex = r.colorIndex;
-    return fav;
+    if (r.colorIndex !== undefined) daily.colorIndex = r.colorIndex;
+    return daily;
   }
 
   // Edits stay in this copy until Save. The modal is rebuilt each time it opens.
   // svelte-ignore state_referenced_locally
-  let rows = $state<Row[]>(favorites.map(toRow));
+  let rows = $state<Row[]>(dailyTasks.map(toRow));
   let list: HTMLDivElement;
 
-  // Names are unique across favourites and the bars that stay on screen.
-  const errors = $derived(favoriteErrors(rows, tasks, favorites));
-  const result = $derived(rows.map(toFavorite));
+  // Names are unique across daily tasks and the bars that stay on screen.
+  const errors = $derived(dailyErrors(rows, tasks, dailyTasks));
+  const result = $derived(rows.map(toDaily));
   // Compare in the same shape, so key order or untouched rows never count as a change.
-  const original = $derived(JSON.stringify(favorites.map((f) => toFavorite(toRow(f)))));
+  const original = $derived(JSON.stringify(dailyTasks.map((d) => toDaily(toRow(d)))));
   const changed = $derived(JSON.stringify(result) !== original);
-  // Favourites share a limit with the other bars on screen.
-  const { room, full, over: overLimit } = $derived(itemsAfterEdit(tasks, favorites, result));
+  // Daily tasks share a limit with the other bars on screen.
+  const { room, full, over: overLimit } = $derived(itemsAfterEdit(tasks, dailyTasks, result));
   const canSave = $derived(changed && errors.size === 0 && !overLimit);
 
   async function addRow() {
@@ -83,7 +83,7 @@
       title: '',
       unit: 'hours',
       amounts: { hours: LIMITS.hours.initial, times: LIMITS.times.initial },
-      // A color no other favourite uses yet, while there are free ones.
+      // A color no other daily task uses yet, while there are free ones.
       colorIndex: pickColor(rows.filter((r): r is Row & { colorIndex: number } => r.colorIndex !== undefined)),
     });
     // Scroll to and focus the new row's name, once the new row is in the DOM.
@@ -133,13 +133,13 @@
 
   <section>
     <div class="section-head">
-      <h3>Manage favourites</h3>
+      <h3>Manage daily tasks</h3>
       <span class="count">{rows.length} / {room}</span>
     </div>
     <p class="info">
-      Favourites are your daily routine. When your day starts, press <strong>Restore favourites</strong> to get all of them
-      back, fresh. Your other bars keep their progress. Changing a favourite that is on screen replaces its bar with a new,
-      empty one.
+      Daily tasks are the things you do every day. Each morning, press <strong>New day</strong> to get all of them back, empty
+      and ready to go. Your other bars keep their progress. Changing a daily task that is on screen replaces its bar with
+      a new, empty one.
     </p>
 
     <div class="list" bind:this={list}>
@@ -185,7 +185,7 @@
           <button
             type="button"
             class="remove"
-            aria-label="Remove {row.title || 'favourite'}"
+            aria-label="Remove {row.title || 'daily task'}"
             onclick={() => removeRow(row.id)}
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -194,20 +194,22 @@
           </button>
         </div>
       {:else}
-        <p class="empty">No favourites yet. Hover a bar and click its heart, or add one here.</p>
+        <p class="empty">
+          No daily tasks yet. Hover a bar and click its <strong>Daily</strong> button, or add one here.
+        </p>
       {/each}
     </div>
 
     <button type="button" class="add" disabled={full} onclick={addRow}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      {full ? LIMIT_MESSAGE : 'Add favourite'}
+      {full ? LIMIT_MESSAGE : 'Add daily task'}
     </button>
   </section>
 
   <div class="actions">
     {#if overLimit}
       <p class="error limit" role="alert">
-        Over the {MAX_ITEMS} tasks limit. Remove a favourite, or cancel and remove a bar first.
+        Over the {MAX_ITEMS} tasks limit. Remove a daily task, or cancel and remove a bar first.
       </p>
     {/if}
     <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
@@ -286,7 +288,8 @@
     color: rgba(255, 255, 255, 0.78);
   }
 
-  .info strong {
+  .info strong,
+  .empty strong {
     color: #fff;
   }
 

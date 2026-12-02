@@ -1,18 +1,18 @@
 import { SvelteSet } from 'svelte/reactivity';
-import { toggleFavorite, usedItems } from './favorites';
+import { toggleDaily, usedItems } from './dailyTasks';
 import { ipc } from './ipc';
 import { reflow } from './layout';
-import { applyFavoriteEdits, createTask, fillOne, restoreFavorites, undoOne, type CreateError } from './tasks';
+import { applyDailyEdits, createTask, fillOne, startNewDay, undoOne, type CreateError } from './tasks';
 import { blockMs, remainingMs } from './work';
-import { MAX_ITEMS, SAVE_VERSION, TITLE_MAX, type Favorite, type NewTaskInput, type Rect, type Task } from './types';
+import { MAX_ITEMS, SAVE_VERSION, TITLE_MAX, type DailyTask, type NewTaskInput, type Rect, type Task } from './types';
 
 const SAVE_DELAY_MS = 300;
 
 export class TaskStore {
   tasks = $state<Task[]>([]);
-  favorites = $state<Favorite[]>([]);
-  /** Places taken in the shared `MAX_ITEMS` limit of favourites and bars. */
-  used = $derived(usedItems(this.tasks, this.favorites));
+  dailyTasks = $state<DailyTask[]>([]);
+  /** Places taken in the shared `MAX_ITEMS` limit of daily tasks and bars. */
+  used = $derived(usedItems(this.tasks, this.dailyTasks));
   /** Bars playing the finish animation. They can't be clicked any more. */
   celebrating = new SvelteSet<string>();
   /** Bars just created, so they fly in from the Add button. */
@@ -36,7 +36,7 @@ export class TaskStore {
       .slice(0, MAX_ITEMS)
       .map((t) => ({ ...t, title: t.title.slice(0, TITLE_MAX) }));
     this.tasks = reflow(valid, area);
-    this.favorites = (save.favorites ?? []).map((f) => ({ ...f, title: f.title.slice(0, TITLE_MAX) }));
+    this.dailyTasks = (save.dailyTasks ?? []).map((d) => ({ ...d, title: d.title.slice(0, TITLE_MAX) }));
     // Positions may have moved to fit this screen.
     this.#scheduleSave();
   }
@@ -48,7 +48,7 @@ export class TaskStore {
 
   /** Adds a bar; other bars may move to make room. Returns the reason on failure. */
   add(input: NewTaskInput, area: Rect): CreateError | null {
-    const result = createTask(input, area, this.tasks, this.favorites);
+    const result = createTask(input, area, this.tasks, this.dailyTasks);
     if ('error' in result) return result.error;
     this.tasks = result.tasks;
     this.fresh.clear();
@@ -91,11 +91,11 @@ export class TaskStore {
     this.#scheduleSave();
   }
 
-  /** Empties the favourite bars on screen and adds the missing ones. Other bars keep their progress. */
-  restoreFavorites(area: Rect): { placed: number; total: number } {
-    const { tasks, added, reset } = restoreFavorites(
+  /** Empties the daily task bars on screen and adds the missing ones. Other bars keep their progress. */
+  startNewDay(area: Rect): { placed: number; total: number } {
+    const { tasks, added, reset } = startNewDay(
       $state.snapshot(this.tasks),
-      $state.snapshot(this.favorites),
+      $state.snapshot(this.dailyTasks),
       area,
       this.celebrating,
     );
@@ -105,29 +105,29 @@ export class TaskStore {
     for (const id of added) this.fresh.add(id);
     this.tasks = tasks;
     this.#scheduleSave();
-    return { placed: reset.length + added.length, total: this.favorites.length };
+    return { placed: reset.length + added.length, total: this.dailyTasks.length };
   }
 
-  /** Heart button on a bar. Returns false when the favourites list is full. */
-  toggleFavorite(id: string): boolean {
+  /** Daily button on a bar. Returns false when the daily tasks list is full. */
+  toggleDaily(id: string): boolean {
     const i = this.#index(id);
     if (i < 0) return true;
-    const result = toggleFavorite($state.snapshot(this.tasks[i]), $state.snapshot(this.favorites));
+    const result = toggleDaily($state.snapshot(this.tasks[i]), $state.snapshot(this.dailyTasks));
     if ('error' in result) return false;
-    this.favorites = result.favorites;
+    this.dailyTasks = result.dailyTasks;
     this.tasks[i] = result.task;
     this.#scheduleSave();
     return true;
   }
 
   /**
-   * Saves the list from the settings modal. Bars of edited favourites are added again, empty;
+   * Saves the list from the settings modal. Bars of edited daily tasks are added again, empty;
    * bars of removed ones stay as normal bars. Returns how many edited bars didn't fit back.
    */
-  saveFavorites(next: Favorite[], area: Rect): number {
-    const { tasks, added, removed } = applyFavoriteEdits(
+  saveDailyTasks(next: DailyTask[], area: Rect): number {
+    const { tasks, added, removed } = applyDailyEdits(
       $state.snapshot(this.tasks),
-      $state.snapshot(this.favorites),
+      $state.snapshot(this.dailyTasks),
       next,
       area,
       this.celebrating,
@@ -139,7 +139,7 @@ export class TaskStore {
       for (const id of added) this.fresh.add(id);
     }
     this.tasks = tasks;
-    this.favorites = next;
+    this.dailyTasks = next;
     this.#scheduleSave();
     return removed.length - added.length;
   }
@@ -188,8 +188,8 @@ export class TaskStore {
     this.#saveTimer = setTimeout(() => {
       // Finished tasks are dropped on load anyway, but don't write them at all.
       const tasks = $state.snapshot(this.tasks).filter((t) => t.done < t.segments);
-      const favorites = $state.snapshot(this.favorites);
-      ipc.saveTasks({ version: SAVE_VERSION, tasks, favorites }).catch((e) => console.error('save failed', e));
+      const dailyTasks = $state.snapshot(this.dailyTasks);
+      ipc.saveTasks({ version: SAVE_VERSION, tasks, dailyTasks }).catch((e) => console.error('save failed', e));
     }, SAVE_DELAY_MS);
   }
 }

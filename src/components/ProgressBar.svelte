@@ -11,7 +11,7 @@
     task,
     index,
     hovered,
-    favorited,
+    isDaily,
     celebrating,
     fresh,
     flyDelay = 0,
@@ -21,14 +21,14 @@
     onwork,
     onundo,
     ondelete,
-    onfavorite,
+    ontoggledaily,
     oncelebrated,
   }: {
     task: Task;
     /** Position in the list; staggers the Clear all animation. */
     index: number;
     hovered: boolean;
-    favorited: boolean;
+    isDaily: boolean;
     celebrating: boolean;
     /** Just created: fly in from `flyFrom`, after `flyDelay` ms. */
     fresh: boolean;
@@ -41,7 +41,7 @@
     onwork: () => void;
     onundo: () => void;
     ondelete: () => void;
-    onfavorite: () => void;
+    ontoggledaily: () => void;
     oncelebrated: () => void;
   } = $props();
 
@@ -91,9 +91,9 @@
     ondelete();
   }
 
-  function handleFavorite(e: MouseEvent) {
+  function handleDaily(e: MouseEvent) {
     e.stopPropagation();
-    onfavorite();
+    ontoggledaily();
   }
 
   /** Small bounce of the done block when a segment is added. */
@@ -119,7 +119,7 @@
         { transform: 'translate(0, 0) scale(1.05)', opacity: 1, offset: 0.72 },
         { transform: 'none', opacity: 1 },
       ],
-      // Several new bars at once (Restore favourites) fly out one after another.
+      // Several new bars at once (New day) fly out one after another.
       { duration: 620, delay: flyDelay, fill: 'backwards', easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
     );
   });
@@ -244,17 +244,13 @@
   </button>
   <button
     type="button"
-    class="corner heart"
-    class:on={favorited}
-    aria-label={favorited ? `Remove ${task.title} from favourites` : `Add ${task.title} to favourites`}
-    aria-pressed={favorited}
-    onclick={handleFavorite}
+    class="corner daily"
+    class:on={isDaily}
+    aria-label="Daily task: {task.title}"
+    aria-pressed={isDaily}
+    onclick={handleDaily}
   >
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="M8 13.5S2.5 10.2 2.5 6.3C2.5 4.6 3.8 3.3 5.4 3.3c1.1 0 2 .6 2.6 1.5.6-.9 1.5-1.5 2.6-1.5 1.6 0 2.9 1.3 2.9 3 0 3.9-5.5 7.2-5.5 7.2z"
-      />
-    </svg>
+    Daily
   </button>
 
   {#if celebrating}
@@ -283,7 +279,7 @@
     all: unset;
     box-sizing: border-box;
     position: relative;
-    /* Keeps the segments' z-order inside the bar, below the X and heart buttons. */
+    /* Keeps the segments' z-order inside the bar, below the X and Daily buttons. */
     isolation: isolate;
     display: block;
     width: 100%;
@@ -412,7 +408,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* X and heart buttons on the top-left corner, side by side, always shown. */
+  /* X and Daily buttons on the top-left corner, side by side, always shown.
+     They must stay inside BAR_HIT_PADDING (layout.ts), even when scaled up on hover,
+     or their edges can't be clicked. */
   .corner {
     position: absolute;
     top: -11px;
@@ -453,8 +451,22 @@
     stroke-linejoin: round;
   }
 
-  .heart {
+  /* Wider than the X: a pill reading "Daily", yellow once the bar is a daily task. */
+  .daily {
     left: 22px;
+    width: auto;
+    padding: 0 10px;
+    border-radius: 14px;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    transition:
+      opacity 0.18s,
+      transform 0.25s var(--ease-spring),
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s;
   }
 
   .celebrating .corner {
@@ -462,28 +474,27 @@
     pointer-events: none;
   }
 
-  .heart svg {
-    width: 14px;
-    height: 14px;
-    transition:
-      fill 0.15s,
-      stroke 0.15s;
+  .hovered .daily:hover {
+    color: #f5c542;
+    border-color: rgba(245, 197, 66, 0.6);
   }
 
-  .hovered .heart:hover svg {
-    stroke: #ff6b8b;
+  /* Pops whenever the yellow pill shows up: on click, and when a daily bar appears. */
+  .daily.on {
+    background: #f5c542;
+    border-color: #f5c542;
+    color: #1b1e29;
+    animation: daily-pop 0.35s var(--ease-spring);
   }
 
-  /* The pop plays once, when the heart gets filled. */
-  .heart.on svg {
-    fill: #ff4f7a;
-    stroke: #ff4f7a;
-    animation: heart-pop 0.35s var(--ease-spring);
+  .hovered .daily.on:hover {
+    background: #ffd65c;
+    color: #1b1e29;
   }
 
-  @keyframes heart-pop {
+  @keyframes daily-pop {
     50% {
-      transform: scale(1.3);
+      transform: scale(1.15);
     }
   }
 
@@ -563,7 +574,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .glow-layer,
-    .halo {
+    .halo,
+    .daily.on {
       animation: none;
     }
     .glow-layer {

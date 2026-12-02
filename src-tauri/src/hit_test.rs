@@ -25,7 +25,7 @@ const IDLE_TICK: Duration = Duration::from_millis(250);
 const IDLE_AFTER: Duration = Duration::from_secs(3);
 const DISPLAY_CHECK_EVERY: Duration = Duration::from_secs(2);
 
-/// Rectangle in logical pixels, relative to the overlay window's top-left corner.
+/// Rectangle in CSS pixels, relative to the overlay window's top-left corner.
 #[derive(Deserialize, Clone, Debug)]
 pub struct Region {
     pub id: String,
@@ -47,7 +47,8 @@ impl Region {
     }
 }
 
-/// Where the overlay sits on screen, in physical pixels, plus its scale factor.
+/// Where the overlay sits on screen, in physical pixels, plus physical pixels per CSS pixel
+/// (OS scale factor times UI zoom, see `overlay::ui_scale`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Geometry {
     pub x: f64,

@@ -13,24 +13,24 @@ export interface Task {
   x: number;
   y: number;
   createdAt: number;
-  /** The favourite this bar matches. Cleared when that favourite is edited or removed. */
-  favoriteId?: string;
+  /** The daily task this bar matches. Cleared when that daily task is edited or removed. */
+  dailyId?: string;
 }
 
-/** A saved bar template for daily routines. */
-export interface Favorite {
+/** A saved bar template that comes back empty every new day. */
+export interface DailyTask {
   id: string;
   title: string;
   unit: Unit;
   segments: number;
-  /** Bar color, so restored bars look the same every day. Missing in older saves. */
+  /** Bar color, so daily bars look the same every day. */
   colorIndex?: number;
 }
 
 export interface SaveFile {
   version: number;
   tasks: Task[];
-  favorites: Favorite[];
+  dailyTasks: DailyTask[];
 }
 
 /** Format of the save file. Must match `SAVE_VERSION` in src-tauri/src/storage.rs. */
@@ -64,8 +64,8 @@ export const LIMITS = {
 /** Longest task name. Bars are sized so a name this long always fits. */
 export const TITLE_MAX = 30;
 /**
- * Favourites and bars share this limit: each favourite takes one place (its bar on screen
- * too), and each bar that isn't a favourite takes one. See `usedItems`.
+ * Daily tasks and bars share this limit: each daily task takes one place (its bar on screen
+ * too), and each bar that isn't a daily task takes one. See `usedItems`.
  * Mirrors `MAX_ITEMS` in src-tauri/src/storage.rs; change both together.
  */
 export const MAX_ITEMS = 20;
