@@ -36,7 +36,7 @@ export class TaskStore {
       .slice(0, MAX_ITEMS)
       .map((t) => ({ ...t, title: t.title.slice(0, TITLE_MAX) }));
     this.tasks = reflow(valid, area);
-    this.dailyTasks = (save.dailyTasks ?? []).map((f) => ({ ...f, title: f.title.slice(0, TITLE_MAX) }));
+    this.dailyTasks = (save.dailyTasks ?? []).map((d) => ({ ...d, title: d.title.slice(0, TITLE_MAX) }));
     // Positions may have moved to fit this screen.
     this.#scheduleSave();
   }

@@ -88,9 +88,9 @@
     z-index: 5;
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 5px;
-    border-radius: 18px;
+    gap: 3px;
+    padding: 4px;
+    border-radius: 14px;
     background: rgba(16, 18, 26, 0.86);
     border: 1px solid var(--border);
     box-shadow:
@@ -102,14 +102,14 @@
   button {
     display: flex;
     align-items: center;
-    gap: 7px;
-    height: 36px;
-    padding: 0 14px;
+    gap: 6px;
+    height: 29px;
+    padding: 0 11px;
     border: 0;
-    border-radius: 13px;
+    border-radius: 10px;
     background: transparent;
     color: rgba(255, 255, 255, 0.86);
-    font-size: 13.5px;
+    font-size: 10.8px;
     font-weight: 600;
     cursor: pointer;
     transition:
@@ -157,18 +157,18 @@
 
   .tip {
     position: absolute;
-    top: calc(100% + 10px);
+    top: calc(100% + 8px);
     left: 0;
-    padding: 7px 11px;
-    border-radius: 10px;
+    padding: 6px 9px;
+    border-radius: 8px;
     background: rgba(16, 18, 26, 0.94);
     border: 1px solid var(--border);
     box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
     color: rgba(255, 255, 255, 0.86);
-    font-size: 12.5px;
+    font-size: 10px;
     font-weight: 500;
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-3px);
     pointer-events: none;
     transition:
       opacity 0.15s,
@@ -181,14 +181,14 @@
   }
 
   .icon {
-    width: 36px;
+    width: 29px;
     padding: 0;
     justify-content: center;
   }
 
   svg {
-    width: 16px;
-    height: 16px;
+    width: 13px;
+    height: 13px;
     flex-shrink: 0;
     fill: none;
     stroke: currentColor;
@@ -198,8 +198,8 @@
   }
 
   .icon svg {
-    width: 18px;
-    height: 18px;
+    width: 14px;
+    height: 14px;
   }
 
   svg.gear {

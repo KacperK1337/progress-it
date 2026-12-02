@@ -11,7 +11,7 @@
     task,
     index,
     hovered,
-    daily,
+    isDaily,
     celebrating,
     fresh,
     flyDelay = 0,
@@ -21,14 +21,14 @@
     onwork,
     onundo,
     ondelete,
-    ondaily,
+    ontoggledaily,
     oncelebrated,
   }: {
     task: Task;
     /** Position in the list; staggers the Clear all animation. */
     index: number;
     hovered: boolean;
-    daily: boolean;
+    isDaily: boolean;
     celebrating: boolean;
     /** Just created: fly in from `flyFrom`, after `flyDelay` ms. */
     fresh: boolean;
@@ -41,7 +41,7 @@
     onwork: () => void;
     onundo: () => void;
     ondelete: () => void;
-    ondaily: () => void;
+    ontoggledaily: () => void;
     oncelebrated: () => void;
   } = $props();
 
@@ -93,7 +93,7 @@
 
   function handleDaily(e: MouseEvent) {
     e.stopPropagation();
-    ondaily();
+    ontoggledaily();
   }
 
   /** Small bounce of the done block when a segment is added. */
@@ -245,9 +245,9 @@
   <button
     type="button"
     class="corner daily"
-    class:on={daily}
-    aria-label={daily ? `Remove ${task.title} from daily tasks` : `Add ${task.title} to daily tasks`}
-    aria-pressed={daily}
+    class:on={isDaily}
+    aria-label="Daily task: {task.title}"
+    aria-pressed={isDaily}
     onclick={handleDaily}
   >
     Daily
@@ -408,16 +408,17 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* X and Daily buttons on the top-left corner, side by side, always shown. */
+  /* X and Daily buttons on the top-left corner, side by side, always shown.
+     The top must stay inside BAR_HIT_PADDING (layout.ts), or the buttons can't be clicked. */
   .corner {
     position: absolute;
-    top: -11px;
-    left: -11px;
+    top: -14px;
+    left: -8px;
     z-index: 3;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 22px;
+    height: 22px;
     padding: 0;
     border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.28);
@@ -440,8 +441,8 @@
   }
 
   .corner svg {
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
     fill: none;
     stroke: #fff;
     stroke-width: 1.8;
@@ -451,12 +452,12 @@
 
   /* Wider than the X: a pill reading "Daily", yellow once the bar is a daily task. */
   .daily {
-    left: 22px;
+    left: 18px;
     width: auto;
-    padding: 0 10px;
-    border-radius: 14px;
+    padding: 0 8px;
+    border-radius: 11px;
     color: rgba(255, 255, 255, 0.78);
-    font-size: 11.5px;
+    font-size: 9.2px;
     font-weight: 700;
     letter-spacing: 0.02em;
     transition:
@@ -477,7 +478,7 @@
     border-color: rgba(245, 197, 66, 0.6);
   }
 
-  /* The pop plays once, when the bar becomes a daily task. */
+  /* Pops whenever the yellow pill shows up: on click, and when a daily bar appears. */
   .daily.on {
     background: #f5c542;
     border-color: #f5c542;
@@ -572,7 +573,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .glow-layer,
-    .halo {
+    .halo,
+    .daily.on {
       animation: none;
     }
     .glow-layer {

@@ -2,7 +2,7 @@
 import { MAX_ITEMS, sameName, type DailyTask, type Task } from './types';
 
 export function isDaily(task: Pick<Task, 'dailyId'>, dailyTasks: DailyTask[]): boolean {
-  return !!task.dailyId && dailyTasks.some((f) => f.id === task.dailyId);
+  return !!task.dailyId && dailyTasks.some((d) => d.id === task.dailyId);
 }
 
 /** Places taken in the shared `MAX_ITEMS` limit: every daily task, plus every bar that isn't one. */
@@ -30,13 +30,13 @@ export function toggleDaily(
   makeId: () => string = () => crypto.randomUUID(),
 ): ToggleResult {
   if (isDaily(task, dailyTasks)) {
-    return { dailyTasks: dailyTasks.filter((f) => f.id !== task.dailyId), task: unlink(task) };
+    return { dailyTasks: dailyTasks.filter((d) => d.id !== task.dailyId), task: unlink(task) };
   }
   const fields = { title: task.title.trim(), unit: task.unit, segments: task.segments, colorIndex: task.colorIndex };
-  const match = dailyTasks.find((f) => sameName(f.title, task.title));
+  const match = dailyTasks.find((d) => sameName(d.title, task.title));
   if (match) {
     return {
-      dailyTasks: dailyTasks.map((f) => (f.id === match.id ? { ...f, ...fields } : f)),
+      dailyTasks: dailyTasks.map((d) => (d.id === match.id ? { ...d, ...fields } : d)),
       task: { ...task, dailyId: match.id },
     };
   }
@@ -81,14 +81,14 @@ export function dailyErrors(
   before: Pick<DailyTask, 'id' | 'title'>[] = [],
 ): Map<string, DailyFieldError> {
   const errors = new Map<string, DailyFieldError>();
-  const ids = new Set(dailyTasks.map((f) => f.id));
+  const ids = new Set(dailyTasks.map((d) => d.id));
   const staying = tasks.filter((t) => !t.dailyId || !ids.has(t.dailyId));
-  dailyTasks.forEach((f, i) => {
-    const old = before.find((b) => b.id === f.id);
-    const renamed = !old || !sameName(old.title, f.title);
-    if (!f.title.trim()) errors.set(f.id, 'empty');
-    else if (dailyTasks.slice(0, i).some((other) => sameName(other.title, f.title))) errors.set(f.id, 'taken');
-    else if (renamed && staying.some((t) => sameName(t.title, f.title))) errors.set(f.id, 'taken');
+  dailyTasks.forEach((d, i) => {
+    const old = before.find((b) => b.id === d.id);
+    const renamed = !old || !sameName(old.title, d.title);
+    if (!d.title.trim()) errors.set(d.id, 'empty');
+    else if (dailyTasks.slice(0, i).some((other) => sameName(other.title, d.title))) errors.set(d.id, 'taken');
+    else if (renamed && staying.some((t) => sameName(t.title, d.title))) errors.set(d.id, 'taken');
   });
   return errors;
 }

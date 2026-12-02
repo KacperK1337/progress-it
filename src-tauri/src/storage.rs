@@ -45,7 +45,7 @@ pub struct DailyTask {
     pub title: String,
     pub unit: Unit,
     pub segments: u32,
-    /// Bar color used on a new day. Missing in daily tasks saved before colors were kept.
+    /// Bar color used on a new day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_index: Option<u32>,
 }
@@ -55,7 +55,7 @@ pub struct DailyTask {
 pub struct SaveFile {
     pub version: u32,
     pub tasks: Vec<Task>,
-    /// Missing in version 1 files.
+    /// Missing in old saves; the default keeps their bars instead of dropping the whole file.
     #[serde(default)]
     pub daily_tasks: Vec<DailyTask>,
 }
@@ -124,7 +124,7 @@ fn sanitize(mut save: SaveFile) -> SaveFile {
 
     let mut seen = std::collections::HashSet::new();
     save.daily_tasks
-        .retain(|f| usable(&f.title, f.segments, &mut seen));
+        .retain(|d| usable(&d.title, d.segments, &mut seen));
     save.daily_tasks.truncate(MAX_ITEMS);
     save
 }
@@ -228,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_version_1_files() {
+    fn keeps_bars_of_a_save_without_daily_tasks() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("tasks.json");
         fs::write(
@@ -261,7 +261,7 @@ mod tests {
             .load()
             .daily_tasks
             .into_iter()
-            .map(|f| f.id)
+            .map(|d| d.id)
             .collect();
         assert_eq!(ids, vec!["1", "3"]);
     }

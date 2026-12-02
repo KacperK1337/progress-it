@@ -4,22 +4,22 @@ import { formatProgress, type Point, type Rect, type Task } from './types';
 export type BarSpec = Pick<Task, 'title' | 'unit' | 'segments'>;
 
 /** Width of the frame around the segments, and of the outlines between them. */
-const RING = 5;
+const RING = 4;
 
 export const BAR = {
-  height: 53,
+  height: 42,
   ring: RING,
   padding: RING,
   /** How much of each segment's left side hides under the segment before it. */
-  overlap: 16,
+  overlap: 13,
   /** Visible width of every segment after the first. */
-  step: 44,
+  step: 35,
   /** Smallest first segment, for very short names. */
-  minFirst: 96,
-  radius: 21,
+  minFirst: 77,
+  radius: 17,
   /** Bar radius minus the frame, so segment, outline and bar corners line up. */
-  segmentRadius: 21 - RING,
-  minWidth: 220,
+  segmentRadius: 17 - RING,
+  minWidth: 176,
 } as const;
 
 /**
@@ -29,13 +29,13 @@ export const BAR = {
 export const BAR_TEXT = {
   /** Width of one letter, as a share of the font size (JetBrains Mono: 600/1000). */
   charWidth: 0.6,
-  labelSize: 16,
+  labelSize: 12.8,
   /** Space between the name and the progress count. */
-  labelGap: 10,
+  labelGap: 8,
   /** Space between the label and the edges of the done block. */
-  labelInset: 12,
-  doneSize: 17,
-  doneInset: 16,
+  labelInset: 10,
+  doneSize: 13.6,
+  doneInset: 13,
   doneSuffix: ' is done!',
   /** Shown before the name while an hours bar is being worked on. */
   workPrefix: 'Working on: ',
@@ -46,9 +46,9 @@ export const BAR_TEXT = {
 /** The button bar at the top center of the screen. */
 export const TOOLBAR = {
   top: 14,
-  height: 46,
+  height: 37,
   /** Width kept free for it (a bit wider than the toolbar itself). */
-  zoneWidth: 640,
+  zoneWidth: 512,
   /** Free space below it. */
   zoneMargin: 24,
 } as const;

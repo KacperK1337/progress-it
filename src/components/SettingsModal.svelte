@@ -44,10 +44,10 @@
     colorIndex: number | undefined;
   }
 
-  function toRow(f: DailyTask): Row {
+  function toRow(d: DailyTask): Row {
     const amounts: Record<Unit, number> = { hours: LIMITS.hours.initial, times: LIMITS.times.initial };
-    amounts[f.unit] = segmentsToAmount(f.unit, f.segments);
-    return { id: f.id, title: f.title, unit: f.unit, amounts, colorIndex: f.colorIndex };
+    amounts[d.unit] = segmentsToAmount(d.unit, d.segments);
+    return { id: d.id, title: d.title, unit: d.unit, amounts, colorIndex: d.colorIndex };
   }
 
   function toDaily(r: Row): DailyTask {
@@ -70,7 +70,7 @@
   const errors = $derived(dailyErrors(rows, tasks, dailyTasks));
   const result = $derived(rows.map(toDaily));
   // Compare in the same shape, so key order or untouched rows never count as a change.
-  const original = $derived(JSON.stringify(dailyTasks.map((f) => toDaily(toRow(f)))));
+  const original = $derived(JSON.stringify(dailyTasks.map((d) => toDaily(toRow(d)))));
   const changed = $derived(JSON.stringify(result) !== original);
   // Daily tasks share a limit with the other bars on screen.
   const { room, full, over: overLimit } = $derived(itemsAfterEdit(tasks, dailyTasks, result));
@@ -228,15 +228,15 @@
   .card {
     position: absolute;
     z-index: 101;
-    width: 600px;
-    max-height: min(680px, calc(100vh - 80px));
+    width: 480px;
+    max-height: min(544px, calc(100vh - 80px));
     box-sizing: border-box;
     transform: translate(-50%, -50%);
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 22px;
-    border-radius: 20px;
+    gap: 13px;
+    padding: 18px;
+    border-radius: 16px;
     background: var(--surface);
     border: 1px solid var(--border);
     box-shadow:
@@ -247,14 +247,14 @@
 
   h2 {
     margin: 0;
-    font-size: 17px;
+    font-size: 13.6px;
     font-weight: 700;
   }
 
   section {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     min-height: 0;
   }
 
@@ -266,36 +266,37 @@
 
   h3 {
     margin: 0;
-    font-size: 14px;
+    font-size: 11.2px;
     font-weight: 700;
   }
 
   .count {
-    font-size: 12px;
+    font-size: 9.6px;
     color: var(--text-dim);
     font-variant-numeric: tabular-nums;
   }
 
   .info {
     margin: 0;
-    padding: 10px 12px;
-    border-radius: 11px;
+    padding: 8px 10px;
+    border-radius: 9px;
     /* Calm blue: this is just information. */
     background: rgba(58, 134, 255, 0.1);
     border: 1px solid rgba(58, 134, 255, 0.35);
-    font-size: 12.5px;
+    font-size: 10px;
     line-height: 1.45;
     color: rgba(255, 255, 255, 0.78);
   }
 
-  .info strong {
+  .info strong,
+  .empty strong {
     color: #fff;
   }
 
   .list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     min-height: 0;
     overflow-y: auto;
     padding: 2px;
@@ -306,26 +307,26 @@
     display: grid;
     grid-template-columns: 1fr auto auto auto;
     align-items: start;
-    gap: 8px;
+    gap: 6px;
   }
 
   .name-cell {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     min-width: 0;
   }
 
   .name {
-    height: 36px;
+    height: 29px;
     box-sizing: border-box;
-    padding: 0 11px;
-    border-radius: 10px;
+    padding: 0 9px;
+    border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--surface-raised);
     color: var(--text);
     font: inherit;
-    font-size: 13.5px;
+    font-size: 10.8px;
     outline: none;
     user-select: text;
     -webkit-user-select: text;
@@ -348,21 +349,21 @@
   }
 
   .error {
-    font-size: 11.5px;
+    font-size: 9.2px;
     color: #ffb4b4;
   }
 
   .stepper {
     display: flex;
     align-items: center;
-    gap: 4px;
-    height: 36px;
+    gap: 3px;
+    height: 29px;
   }
 
   .amount {
-    min-width: 44px;
+    min-width: 35px;
     text-align: center;
-    font-size: 13.5px;
+    font-size: 10.8px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -371,8 +372,8 @@
   .remove {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border-radius: 50%;
     border: 1px solid var(--border);
@@ -400,9 +401,9 @@
   }
 
   .remove {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    width: 29px;
+    height: 29px;
+    border-radius: 8px;
     color: var(--text-dim);
   }
 
@@ -413,8 +414,8 @@
   }
 
   svg {
-    width: 15px;
-    height: 15px;
+    width: 12px;
+    height: 12px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -424,11 +425,11 @@
 
   .empty {
     margin: 0;
-    padding: 18px;
+    padding: 14px;
     text-align: center;
-    border-radius: 11px;
+    border-radius: 9px;
     border: 1px dashed var(--border);
-    font-size: 13px;
+    font-size: 10.4px;
     color: var(--text-dim);
   }
 
@@ -436,13 +437,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    height: 38px;
-    border-radius: 11px;
+    gap: 6px;
+    height: 30px;
+    border-radius: 9px;
     border: 1px dashed rgba(255, 255, 255, 0.22);
     background: transparent;
     color: var(--text-dim);
-    font-size: 13px;
+    font-size: 10.4px;
     font-weight: 600;
     cursor: pointer;
     transition:
@@ -463,7 +464,7 @@
   .actions {
     display: flex;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 6px;
   }
 
   /* Why Save is off; sits on the left, buttons stay on the right. */
@@ -473,10 +474,10 @@
   }
 
   .actions button {
-    padding: 10px 18px;
-    border-radius: 11px;
+    padding: 8px 14px;
+    border-radius: 9px;
     border: 0;
-    font-size: 14px;
+    font-size: 11.2px;
     font-weight: 700;
     cursor: pointer;
     transition:
@@ -500,7 +501,7 @@
   }
 
   .save {
-    min-width: 84px;
+    min-width: 67px;
     background: #fff;
     color: #10121a;
   }

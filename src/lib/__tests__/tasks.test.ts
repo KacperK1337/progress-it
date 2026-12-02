@@ -140,9 +140,9 @@ describe('createTask with daily tasks', () => {
 
 describe('placeBar', () => {
   it('moves existing bars when random placement has no room', () => {
-    // Two rows of small bars leave no gap wide enough for the longest bar.
-    const crowded: Rect = { x: 0, y: 0, w: 1000, h: 400 };
-    const blockers = [150, 260].flatMap((y, row) =>
+    // Two rows of small bars leave no gap wide or tall enough for the longest bar.
+    const crowded: Rect = { x: 0, y: 0, w: 1000, h: 330 };
+    const blockers = [130, 240].flatMap((y, row) =>
       [30, 360, 690].map((x, i) => make({ id: `b${row}${i}`, unit: 'times', segments: 2, x, y })),
     );
     noOverlaps(blockers);
@@ -318,7 +318,7 @@ describe('applyDailyEdits', () => {
       segments: 1,
     }));
     const linked = startNewDay(others, dailies, small).tasks;
-    const longer = dailies.map((f) => ({ ...f, unit: 'hours' as const, segments: 16 }));
+    const longer = dailies.map((d) => ({ ...d, unit: 'hours' as const, segments: 16 }));
     const r = applyDailyEdits(linked, dailies, longer, small);
     expect(r.removed).toHaveLength(6);
     expect(r.added.length).toBeLessThan(6);

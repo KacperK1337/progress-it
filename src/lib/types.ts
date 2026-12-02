@@ -23,7 +23,7 @@ export interface DailyTask {
   title: string;
   unit: Unit;
   segments: number;
-  /** Bar color, so daily bars look the same every day. Missing in older saves. */
+  /** Bar color, so daily bars look the same every day. */
   colorIndex?: number;
 }
 

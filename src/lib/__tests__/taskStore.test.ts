@@ -71,7 +71,7 @@ describe('load', () => {
     expect(store.tasks).toHaveLength(MAX_ITEMS);
   });
 
-  it('survives a version 1 save file with no daily tasks', async () => {
+  it('keeps the bars of a save without daily tasks', async () => {
     loadTasks.mockResolvedValue({ version: 1, tasks: [task()] } as unknown as SaveFile);
     await store.load(AREA);
     expect(store.dailyTasks).toEqual([]);

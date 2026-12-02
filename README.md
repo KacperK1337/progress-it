@@ -1,6 +1,6 @@
 # Progress It
 
-Progress bars on your desktop, to help you focus on your daily tasks.
+Progress bars on your desktop, to help you focus on what you do today.
 
 Progress It is a small desktop widget for macOS, Windows and Linux. Each task you work on
 becomes a glowing bar on your desktop, sitting above your wallpaper and below your app
@@ -44,13 +44,13 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 Daily tasks are the things you do every day, like a workout or an hour of reading.
 
 - Click **Daily** on a bar to make it a daily task (name, hours or times, and color are saved).
-  The button turns yellow. Click it again to stop.
+  The button turns yellow. Click it again to remove it from your daily tasks; the bar stays.
 - Each morning, click **New day**: daily task bars already on screen are emptied in place
   and missing ones come back, empty and ready to go. Your other bars keep their progress
   (they may move to make room).
 - Daily tasks count towards the 20 tasks limit: each daily task takes one place, with its bar
   on screen or not, and each other bar takes one. With 10 daily tasks you can add 10 other bars.
-  When the limit is reached, Settings and the **Daily** button say so too.
+  When the limit is reached, Settings says so, and clicking **Daily** shows a message too.
 - **⚙ Settings → Manage daily tasks** lets you rename them, change their length, switch
   between hours and times, add new ones and remove old ones. Names must differ from every bar
   on screen too.

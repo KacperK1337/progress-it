@@ -130,7 +130,7 @@ export function startNewDay(
 ): { tasks: Task[]; added: string[]; reset: string[] } {
   const reset: string[] = [];
   let board = tasks.map((t) => {
-    const daily = dailyTasks.find((f) => f.id === t.dailyId);
+    const daily = dailyTasks.find((d) => d.id === t.dailyId);
     if (!daily || finishing.has(t.id)) return t;
     reset.push(t.id);
     return { ...t, done: 0, colorIndex: daily.colorIndex ?? t.colorIndex };
@@ -171,8 +171,8 @@ export function applyDailyEdits(
   const edited: { daily: DailyTask; colorIndex: number }[] = [];
   let board: Task[] = [];
   for (const t of tasks) {
-    const old = before.find((f) => f.id === t.dailyId);
-    const daily = after.find((f) => f.id === t.dailyId);
+    const old = before.find((d) => d.id === t.dailyId);
+    const daily = after.find((d) => d.id === t.dailyId);
     if (!t.dailyId) board.push(t);
     else if (!daily) board.push(unlink(t));
     else if (finishing.has(t.id) || (old && sameDaily(old, daily))) board.push(t);

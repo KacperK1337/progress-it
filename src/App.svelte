@@ -140,7 +140,7 @@
     {index}
     {flyFrom}
     hovered={hoveredId === task.id}
-    daily={isDaily(task, taskStore.dailyTasks)}
+    isDaily={isDaily(task, taskStore.dailyTasks)}
     celebrating={taskStore.celebrating.has(task.id)}
     fresh={taskStore.fresh.has(task.id)}
     flyDelay={Math.max(0, freshOrder.indexOf(task.id)) * FLY_STAGGER_MS}
@@ -149,7 +149,7 @@
     onwork={() => (taskStore.working ? taskStore.stopWork() : taskStore.startWork(task.id))}
     onundo={() => taskStore.undo(task.id)}
     ondelete={() => taskStore.remove(task.id)}
-    ondaily={() => toggleDaily(task.id)}
+    ontoggledaily={() => toggleDaily(task.id)}
     oncelebrated={() => taskStore.remove(task.id)}
   />
 {/each}
