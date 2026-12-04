@@ -28,11 +28,11 @@ import { formatProgress, TITLE_MAX, type Rect, type Unit } from '../types';
 
 const AREA: Rect = { x: 0, y: 25, w: 1440, h: 875 };
 
-/** A bar `steps` long: that many half hours (hours bars count minutes) or segments (times). */
+/** A bar `steps` long: that many 15 minutes (the hours picker's step) or segments (times). */
 const spec = (steps: number, title = 'Task', unit: Unit = 'hours'): BarSpec => ({
   title,
   unit,
-  segments: unit === 'hours' ? steps * 30 : steps,
+  segments: unit === 'hours' ? steps * 15 : steps,
 });
 const LONGEST = 'W'.repeat(TITLE_MAX);
 
@@ -46,9 +46,11 @@ describe('bar size', () => {
     expect(barWidth(spec(10))).toBeGreaterThan(barWidth(spec(3)));
   });
 
-  it('hours bars are as long as one step per half hour', () => {
-    expect(barSteps(spec(5))).toBe(5);
-    expect(barSteps({ title: 'Task', unit: 'hours', segments: 19 })).toBe(1);
+  it('hours bars are one step long per half hour, and can take part of a step', () => {
+    expect(barSteps(spec(4))).toBe(2);
+    expect(barSteps({ title: 'Task', unit: 'hours', segments: 15 })).toBe(1);
+    expect(barSteps({ title: 'Task', unit: 'hours', segments: 45 })).toBe(1.5);
+    expect(barSteps({ title: 'Task', unit: 'hours', segments: 240 })).toBe(8);
     expect(barSteps(spec(5, 'Task', 'times'))).toBe(5);
     expect(barWidth(spec(6))).toBeGreaterThan(barWidth(spec(3)));
     expect(trackWidth(spec(6))).toBe(barWidth(spec(6)) - 2 * BAR.padding);
@@ -73,9 +75,10 @@ describe('bar size', () => {
     const s = spec(6, 'Learn Java');
     const track = trackWidth(s);
     expect(litWidth(s, 0)).toBe(0);
-    expect(litWidth(s, 1)).toBeCloseTo(track / 180);
-    expect(litWidth(s, 90)).toBeCloseTo(track / 2);
-    expect(litWidth(s, 180)).toBeCloseTo(track);
+    expect(s.segments).toBe(90);
+    expect(litWidth(s, 1)).toBeCloseTo(track / 90);
+    expect(litWidth(s, 45)).toBeCloseTo(track / 2);
+    expect(litWidth(s, 90)).toBeCloseTo(track);
     // Never past the end of the bar.
     expect(litWidth(s, 999)).toBeCloseTo(track);
     // Each minute adds the same width.
@@ -104,7 +107,7 @@ describe('bar size', () => {
   it('hours bars also fit "Working on: " before the name', () => {
     const s = spec(16, LONGEST, 'hours');
     const t = BAR_TEXT;
-    const chars = t.workPrefix.length + LONGEST.length + '7.50 h / 8.00 h'.length;
+    const chars = t.workPrefix.length + LONGEST.length + '3 h 59 min / 4 h 00 min'.length;
     expect(firstSegmentWidth(s)).toBeGreaterThanOrEqual(
       chars * t.charWidth * t.labelSize + t.labelGap + 2 * t.labelInset,
     );

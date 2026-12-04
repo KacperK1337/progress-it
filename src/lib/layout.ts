@@ -1,4 +1,4 @@
-import { formatProgress, MINUTES_PER_HOUR, type Point, type Rect, type Task } from './types';
+import { formatProgress, type Point, type Rect, type Task } from './types';
 
 /** What a bar's size depends on. */
 export type BarSpec = Pick<Task, 'title' | 'unit' | 'segments'>;
@@ -80,13 +80,17 @@ function textWidth(chars: number, size: number): number {
 
 /**
  * How many steps long the bar is. Times bars have one segment per step. Hours bars have no
- * segments but keep the length of one step per half hour, so they are as long as before.
+ * segments, so they can take part of a step: one step per half hour, e.g. 1.5 for 45 min.
  */
 export function barSteps(spec: BarSpec): number {
-  return spec.unit === 'hours' ? Math.max(1, Math.round(spec.segments / (MINUTES_PER_HOUR / 2))) : spec.segments;
+  if (spec.unit === 'times') return spec.segments;
+  return Math.max(1, spec.segments / HOURS_STEP_MINUTES);
 }
 
-/** Longest progress text the bar will ever show, e.g. "6.50 h / 7.50 h". */
+/** Minutes of an hours bar that make it one step longer. */
+const HOURS_STEP_MINUTES = 30;
+
+/** Longest progress text the bar will ever show, e.g. "2 h 30 min / 3 h 30 min". */
 function longestCount(spec: BarSpec): number {
   // Hours text is always the same length (bars are at most 8 h), so the full bar is enough.
   if (spec.unit === 'hours') return formatProgress({ ...spec, done: spec.segments }).length;

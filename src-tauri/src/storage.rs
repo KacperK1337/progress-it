@@ -10,8 +10,8 @@ pub const SAVE_VERSION: u32 = 2;
 /// change both together.
 pub const MAX_ITEMS: usize = 20;
 /// Longest bars. Mirror the widest `LIMITS` entries in src/lib/types.ts (hours bars count
-/// minutes, so 8 h is 480); change both together.
-const MAX_HOURS_SEGMENTS: u32 = 8 * 60;
+/// minutes, so 4 h is 240); change both together.
+const MAX_HOURS_SEGMENTS: u32 = 4 * 60;
 const MAX_TIMES_SEGMENTS: u32 = 10;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -323,7 +323,7 @@ mod tests {
                 task("ok", 4, 3),
                 task("finished", 4, 4),
                 task("empty", 0, 0),
-                task("huge", 481, 0),
+                task("huge", 241, 0),
             ],
             daily_tasks: vec![],
         };
@@ -346,8 +346,8 @@ mod tests {
         let save = SaveFile {
             version: SAVE_VERSION,
             tasks: vec![
-                named_task("eight-hours", "Deep work", 480, 479),
-                named_task("too-long", "Too long", 481, 0),
+                named_task("four-hours", "Deep work", 240, 239),
+                named_task("too-long", "Too long", 241, 0),
                 long_times,
                 ten_times,
             ],
@@ -356,7 +356,7 @@ mod tests {
         storage.save(&save).unwrap();
         let loaded = storage.load();
         let ids: Vec<_> = loaded.tasks.into_iter().map(|t| t.id).collect();
-        assert_eq!(ids, vec!["eight-hours", "ten-times"]);
+        assert_eq!(ids, vec!["four-hours", "ten-times"]);
         let daily: Vec<_> = loaded.daily_tasks.into_iter().map(|d| d.id).collect();
         assert_eq!(daily, vec!["d-ok"]);
     }

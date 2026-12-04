@@ -51,13 +51,13 @@ export interface Point {
 export interface NewTaskInput {
   title: string;
   unit: Unit;
-  /** Hours (0.5 steps) or times, depending on `unit`. */
+  /** Hours (0.25 steps, so 15 minutes) or times, depending on `unit`. */
   amount: number;
   colorIndex: number;
 }
 
 export const LIMITS = {
-  hours: { min: 0.5, max: 8, step: 0.5, initial: 3 },
+  hours: { min: 0.25, max: 4, step: 0.25, initial: 3 },
   times: { min: 1, max: 10, step: 1, initial: 3 },
 } as const satisfies Record<Unit, { min: number; max: number; step: number; initial: number }>;
 
@@ -91,17 +91,28 @@ export function segmentsToAmount(unit: Unit, count: number): number {
   return unit === 'hours' ? count / MINUTES_PER_HOUR : count;
 }
 
-/** Minutes as hours with two decimals, rounded up: 19 min is "0.32". */
-export function formatHours(minutes: number): string {
-  return (Math.ceil((minutes * 100) / MINUTES_PER_HOUR) / 100).toFixed(2);
+/**
+ * Minutes as hours and minutes: 95 is "1 h 35 min". Minutes always have two digits, so the
+ * text is the same length for every value up to 9 h 59 min and bars never change size.
+ */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const rest = String(minutes % MINUTES_PER_HOUR).padStart(2, '0');
+  return `${hours} h ${rest} min`;
 }
 
+/** A chosen amount, short: "15 min", "1 h 15 min", "4 h" or "3 ×". */
 export function formatAmount(unit: Unit, amount: number): string {
-  return unit === 'hours' ? `${amount} h` : `${amount} ×`;
+  if (unit === 'times') return `${amount} ×`;
+  const total = Math.round(amount * MINUTES_PER_HOUR);
+  const hours = Math.floor(total / MINUTES_PER_HOUR);
+  const minutes = total % MINUTES_PER_HOUR;
+  if (hours === 0) return `${minutes} min`;
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
 
-/** Short progress text, e.g. "0.32 h / 1.50 h" or "3 / 10 ×". */
+/** Short progress text, e.g. "0 h 19 min / 1 h 30 min" or "3 / 10 ×". */
 export function formatProgress(task: Pick<Task, 'unit' | 'segments' | 'done'>): string {
-  if (task.unit === 'hours') return `${formatHours(task.done)} h / ${formatHours(task.segments)} h`;
+  if (task.unit === 'hours') return `${formatDuration(task.done)} / ${formatDuration(task.segments)}`;
   return `${task.done} / ${task.segments} ×`;
 }

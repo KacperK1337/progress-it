@@ -12,7 +12,7 @@ windows.
 
 Click **Add new** in the toolbar at the top of your screen, type a task name and choose:
 
-- **Hours** (0.5–8 h): every minute of focused work moves the fill along the bar.
+- **Hours** (15 min – 4 h, in steps of 15 min): every minute of focused work moves the fill along the bar.
 - **Times** (1–10): every time you do the task fills one segment.
 
 Press **Add** and the bar lands somewhere free on your desktop. The longer the task, the
@@ -26,7 +26,7 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 
 - **Click** an hours bar to start working on it. It shows _"Working on: …"_ and its outline pulses.
 - Every **minute** is added to the bar, which fills smoothly from left to right. The bar shows
-  your time as hours with two decimals, rounded up, e.g. `0.32 h / 1.50 h` after 19 minutes.
+  your time in hours and minutes, e.g. `0 h 19 min / 1 h 30 min` after 19 minutes.
   Time while the computer sleeps doesn't count.
 - **Click** the bar again to stop. Every full minute is already counted, so you can stop
   and come back any time; only the minute in progress (less than 1 minute) is lost.

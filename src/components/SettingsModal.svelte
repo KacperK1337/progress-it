@@ -361,7 +361,8 @@
   }
 
   .amount {
-    min-width: 44px;
+    /* Fits the longest amount, "3 h 45 min", so the row doesn't shift while stepping. */
+    min-width: 80px;
     text-align: center;
     font-size: 13.5px;
     font-weight: 700;
