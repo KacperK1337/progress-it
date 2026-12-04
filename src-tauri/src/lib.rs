@@ -51,11 +51,6 @@ fn set_modal_mode(window: WebviewWindow, open: bool) {
     overlay::set_modal_mode(&window, open);
 }
 
-#[tauri::command]
-fn reveal_bars(window: WebviewWindow) {
-    overlay::reveal(&window);
-}
-
 /// Turns on launch-at-login the first time a release build runs. After that the
 /// tray toggle is the source of truth. Dev builds skip this so they don't register
 /// a debug binary as a login item.
@@ -108,7 +103,6 @@ pub fn run() {
             get_work_area,
             overlay_ready,
             set_modal_mode,
-            reveal_bars,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Progress It");

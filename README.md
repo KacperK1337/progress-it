@@ -12,7 +12,7 @@ windows.
 
 Click **Add new** in the toolbar at the top of your screen, type a task name and choose:
 
-- **Hours** (0.5–8 h): every 30 minutes of focused work fills one segment.
+- **Hours** (0.5–8 h): every minute of focused work moves the fill along the bar.
 - **Times** (1–10): every time you do the task fills one segment.
 
 Press **Add** and the bar lands somewhere free on your desktop. The longer the task, the
@@ -25,9 +25,10 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 ### Focus bars (hours bars)
 
 - **Click** an hours bar to start working on it. It shows _"Working on: …"_ and its outline pulses.
-- Every **30 minutes** one segment fills, the desktop is shown so you can see your progress,
-  next 30 minutes will start automatically.
-- **Click** the bar again to stop. An unfinished half hour doesn't currently count.
+- Every **minute** is added to the bar, which fills smoothly from left to right. The bar shows
+  your time as hours with two decimals, rounded up, e.g. `0.32 h / 1.50 h` after 19 minutes.
+- **Click** the bar again to stop. Every full minute is already counted, so you can stop
+  and come back any time; only the minute in progress (less than 1 minute) is lost.
 - Only **one** task can be worked on at a time; the other bars are locked until you stop.
 
 ### Times bars
@@ -36,7 +37,7 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 
 ### Fixing mistakes
 
-- **Right-click** a bar to take one segment back.
+- **Right-click** a times bar to take one segment back. Hours bars have no undo.
 - Click **×** on a bar to delete it.
 
 ### Daily tasks
@@ -89,7 +90,7 @@ Useful while developing:
 
 ```sh
 # General
-VITE_BLOCK_MS=10000 npm run tauri dev     # 10-second focus blocks instead of 30 minutes
+VITE_MINUTE_MS=1000 npm run tauri dev     # 1-second "minutes" for hours bars
 
 # Frontend
 npm run format                            # format with Prettier (format:check only checks)

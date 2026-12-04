@@ -4,9 +4,9 @@ export interface Task {
   id: string;
   title: string;
   unit: Unit;
-  /** Number of small rectangles. Hours: one per 0.5 h. Times: one per time. */
+  /** Hours: length in minutes (the bar is one smooth fill). Times: number of small rectangles. */
   segments: number;
-  /** How many segments are lit. */
+  /** Hours: minutes logged. Times: how many segments are lit. */
   done: number;
   colorIndex: number;
   /** Top-left corner in logical px, relative to the overlay window. */
@@ -77,24 +77,31 @@ export function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+export const MINUTES_PER_HOUR = 60;
+
+/** Hours bars count minutes, times bars count segments. */
 export function toSegments(unit: Unit, amount: number): number {
   const { min, max } = LIMITS[unit];
   const clamped = Math.min(max, Math.max(min, amount));
-  return unit === 'hours' ? Math.round(clamped * 2) : Math.round(clamped);
+  return unit === 'hours' ? Math.round(clamped * MINUTES_PER_HOUR) : Math.round(clamped);
 }
 
 /** Value of `count` segments in the task's own unit. */
 export function segmentsToAmount(unit: Unit, count: number): number {
-  return unit === 'hours' ? count / 2 : count;
+  return unit === 'hours' ? count / MINUTES_PER_HOUR : count;
+}
+
+/** Minutes as hours with two decimals, rounded up: 19 min is "0.32". */
+export function formatHours(minutes: number): string {
+  return (Math.ceil((minutes * 100) / MINUTES_PER_HOUR) / 100).toFixed(2);
 }
 
 export function formatAmount(unit: Unit, amount: number): string {
   return unit === 'hours' ? `${amount} h` : `${amount} ×`;
 }
 
-/** Short progress text, e.g. "1.5 / 4 h" or "3 / 10 ×". */
+/** Short progress text, e.g. "0.32 h / 1.50 h" or "3 / 10 ×". */
 export function formatProgress(task: Pick<Task, 'unit' | 'segments' | 'done'>): string {
-  const done = segmentsToAmount(task.unit, task.done);
-  const total = segmentsToAmount(task.unit, task.segments);
-  return task.unit === 'hours' ? `${done} / ${total} h` : `${done} / ${total} ×`;
+  if (task.unit === 'hours') return `${formatHours(task.done)} h / ${formatHours(task.segments)} h`;
+  return `${task.done} / ${task.segments} ×`;
 }

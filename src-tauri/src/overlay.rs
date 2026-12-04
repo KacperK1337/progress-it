@@ -142,9 +142,13 @@ const REVEAL_FOR: Duration = Duration::from_secs(5);
 
 static MODAL_OPEN: AtomicBool = AtomicBool::new(false);
 
-/// Brings the bars into view, e.g. when a focus block ends: shows the desktop where the OS
-/// allows it, otherwise lifts the bars above all apps for a few seconds. Clicks still go
-/// through to the apps everywhere except on the bars.
+/// Brings the bars into view: shows the desktop where the OS allows it, otherwise lifts the
+/// bars above all apps for a few seconds. Clicks still go through to the apps everywhere
+/// except on the bars.
+///
+/// Not used right now: hours bars add progress every minute, so revealing on each one would
+/// be far too much. Kept for the planned notification tooltip (issue #6).
+#[allow(dead_code)]
 pub fn reveal(window: &WebviewWindow) {
     if platform::show_desktop() {
         return;

@@ -2,7 +2,17 @@
   import { onMount, untrack } from 'svelte';
   import { cubicIn, cubicOut } from 'svelte/easing';
   import { Tween } from 'svelte/motion';
-  import { BAR, BAR_TEXT, barRect, barSize, center, litWidth, segmentLeft, segmentWidth } from '../lib/layout';
+  import {
+    BAR,
+    BAR_TEXT,
+    barRect,
+    barSize,
+    center,
+    litWidth,
+    segmentLeft,
+    segmentWidth,
+    trackWidth,
+  } from '../lib/layout';
   import { dimRgbOf, frameRgbOf, lightRgbOf, rgbOf } from '../lib/palette';
   import { formatProgress, type Point, type Task } from '../lib/types';
   import { clickAction } from '../lib/work';
@@ -39,6 +49,7 @@
     onfill: () => void;
     /** Start or stop working on this (hours) bar. */
     onwork: () => void;
+    /** Take one segment back (times bars only). */
     onundo: () => void;
     ondelete: () => void;
     ontoggledaily: () => void;
@@ -55,10 +66,8 @@
   const lit = $derived(litWidth(task, task.done));
   // The done block grows and shrinks smoothly; its outline follows along.
   const litAnim = Tween.of(() => lit, { duration: 300, easing: cubicOut });
-  // The glowing outline wraps the done part, plus the segment being worked on (if any), so
-  // there is only ever one outline around them.
-  const outlined = $derived(working ? litWidth(task, Math.min(task.done + 1, task.segments)) : lit);
-  const outlineAnim = Tween.of(() => outlined, { duration: 300, easing: cubicOut });
+  // The glowing outline wraps the done part.
+  const outlineAnim = Tween.of(() => lit, { duration: 300, easing: cubicOut });
 
   // The label's right edge follows the end of the lit part, but never goes past the start.
   let labelWidth = $state(0);
@@ -75,14 +84,15 @@
 
   function handleContextMenu(e: MouseEvent) {
     e.preventDefault();
-    if (!celebrating && !locked) onundo();
+    if (!celebrating && !locked && task.unit === 'times') onundo();
   }
 
-  // Bounce whenever a segment is added, by click or by a finished focus block.
+  // Bounce whenever a segment is added by a click. Hours bars add a minute at a time and
+  // just fill smoothly.
   let shownDone = untrack(() => task.done);
   $effect(() => {
     const done = task.done;
-    if (done > shownDone) popFill();
+    if (done > shownDone && task.unit === 'times') popFill();
     shownDone = done;
   });
 
@@ -96,7 +106,7 @@
     ontoggledaily();
   }
 
-  /** Small bounce of the done block when a segment is added. */
+  /** Small bounce of the done block when a segment is added (times bars). */
   function popFill() {
     if (!wrap) return;
     wrap
@@ -199,27 +209,31 @@
     class="bar"
     aria-label="{task.title}, {formatProgress(task)}. {task.unit === 'hours'
       ? working
-        ? 'Click to stop working'
-        : 'Click to start working'
-      : 'Click to add progress'}, right-click to undo."
+        ? 'Click to stop working.'
+        : 'Click to start working.'
+      : 'Click to add progress, right-click to undo.'}"
     aria-disabled={locked}
     onclick={handleClick}
     oncontextmenu={handleContextMenu}
   >
-    <!-- Segments overlap like shingles: earlier ones sit on top, so only right edges show. -->
-    {#each Array.from({ length: task.segments }) as _, i (i)}
-      <span
-        class="seg"
-        class:covered={i < task.done}
-        style:left="{BAR.padding + segmentLeft(task, i)}px"
-        style:width="{segmentWidth(task, i)}px"
-        style:z-index={100 - 2 * i}
-        aria-hidden="true"
-      ></span>
-    {/each}
-    <!-- Done part: a solid fill. Around it (and, while working, around the segment being
-         worked on, which stays unfilled until its block is done) one outline in a lighter
-         shade that glows. It sits on the frame, so no dark outline shows. -->
+    {#if task.unit === 'hours'}
+      <!-- Hours bars have no segments: one track that the fill moves across, minute by minute. -->
+      <span class="track" style:width="{trackWidth(task)}px" aria-hidden="true"></span>
+    {:else}
+      <!-- Segments overlap like shingles: earlier ones sit on top, so only right edges show. -->
+      {#each Array.from({ length: task.segments }) as _, i (i)}
+        <span
+          class="seg"
+          class:covered={i < task.done}
+          style:left="{BAR.padding + segmentLeft(task, i)}px"
+          style:width="{segmentWidth(task, i)}px"
+          style:z-index={100 - 2 * i}
+          aria-hidden="true"
+        ></span>
+      {/each}
+    {/if}
+    <!-- Done part: a solid fill. Around it one outline in a lighter shade that glows. It
+         sits on the frame, so no dark outline shows. -->
     {#if outlineAnim.current > 0.5}
       <span class="glow-layer" style:width="{outlineAnim.current + 2 * BAR.padding}px" aria-hidden="true"></span>
       <span class="outline" style:width="{outlineAnim.current + 2 * BAR.padding}px" aria-hidden="true"></span>
@@ -317,6 +331,16 @@
     box-shadow: 0 0 0 var(--ring) rgb(var(--rgb-frame));
   }
 
+  /* The empty part of an hours bar: one long segment. */
+  .track {
+    position: absolute;
+    left: var(--pad);
+    top: var(--pad);
+    bottom: var(--pad);
+    border-radius: var(--seg-radius);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%), rgb(var(--rgb-dim));
+  }
+
   /* Done segments sit under the done part; their outline would peek out past its edge. */
   .seg.covered {
     box-shadow: none;
@@ -344,8 +368,7 @@
     opacity: 0.85;
   }
 
-  /* Outline around the done part (and the segment being worked on), one frame wide, in a
-     lighter shade of the bar color. A ring, so the segment inside stays visible. */
+  /* Outline around the done part, one frame wide, in a lighter shade of the bar color. */
   .outline {
     position: absolute;
     z-index: 160;

@@ -192,12 +192,13 @@ export function applyDailyEdits(
   return { tasks: board, added, removed };
 }
 
-/** Lights one more segment. `completed` is true when this was the last one. */
+/** Adds one segment (times) or one minute (hours). `completed` is true when this was the last one. */
 export function fillOne(task: Task): { task: Task; completed: boolean } {
   const done = Math.min(task.segments, task.done + 1);
   return { task: { ...task, done }, completed: done === task.segments };
 }
 
+/** Takes one segment back from a times bar. */
 export function undoOne(task: Task): Task {
   return { ...task, done: Math.max(0, task.done - 1) };
 }

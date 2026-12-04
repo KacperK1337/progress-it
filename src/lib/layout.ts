@@ -1,4 +1,4 @@
-import { formatProgress, type Point, type Rect, type Task } from './types';
+import { formatProgress, MINUTES_PER_HOUR, type Point, type Rect, type Task } from './types';
 
 /** What a bar's size depends on. */
 export type BarSpec = Pick<Task, 'title' | 'unit' | 'segments'>;
@@ -78,8 +78,18 @@ function textWidth(chars: number, size: number): number {
   return chars * BAR_TEXT.charWidth * size;
 }
 
-/** Longest progress text the bar will ever show, e.g. "6.5 / 7.5 h". */
+/**
+ * How many steps long the bar is. Times bars have one segment per step. Hours bars have no
+ * segments but keep the length of one step per half hour, so they are as long as before.
+ */
+export function barSteps(spec: BarSpec): number {
+  return spec.unit === 'hours' ? Math.max(1, Math.round(spec.segments / (MINUTES_PER_HOUR / 2))) : spec.segments;
+}
+
+/** Longest progress text the bar will ever show, e.g. "6.50 h / 7.50 h". */
 function longestCount(spec: BarSpec): number {
+  // Hours text is always the same length (bars are at most 8 h), so the full bar is enough.
+  if (spec.unit === 'hours') return formatProgress({ ...spec, done: spec.segments }).length;
   let longest = 0;
   for (let done = 0; done <= spec.segments; done++) {
     longest = Math.max(longest, formatProgress({ ...spec, done }).length);
@@ -107,13 +117,18 @@ export function labelWidth(spec: BarSpec): number {
  */
 export function firstSegmentWidth(spec: BarSpec): number {
   const t = BAR_TEXT;
-  const rest = (spec.segments - 1) * BAR.step;
+  const rest = (barSteps(spec) - 1) * BAR.step;
   const done = textWidth(spec.title.trim().length + t.doneSuffix.length, t.doneSize) + 2 * t.doneInset + t.slack;
   return Math.ceil(Math.max(BAR.minFirst, labelWidth(spec), done - rest, BAR.minWidth - 2 * BAR.padding - rest));
 }
 
 export function barWidth(spec: BarSpec): number {
-  return 2 * BAR.padding + firstSegmentWidth(spec) + (spec.segments - 1) * BAR.step;
+  return 2 * BAR.padding + firstSegmentWidth(spec) + (barSteps(spec) - 1) * BAR.step;
+}
+
+/** Width of the inside of the bar, where the segments or the hours fill go. */
+export function trackWidth(spec: BarSpec): number {
+  return barWidth(spec) - 2 * BAR.padding;
 }
 
 /**
@@ -129,9 +144,13 @@ export function segmentLeft(spec: BarSpec, i: number): number {
   return i === 0 ? 0 : firstSegmentWidth(spec) - BAR.overlap + (i - 1) * BAR.step;
 }
 
-/** Width of the lit part of the bar, measured from the first segment's left edge. */
+/**
+ * Width of the lit part of the bar, measured from the first segment's left edge. Hours bars
+ * fill smoothly in proportion to the minutes done; times bars light whole segments.
+ */
 export function litWidth(spec: BarSpec, done: number): number {
   if (done <= 0) return 0;
+  if (spec.unit === 'hours') return (Math.min(done, spec.segments) / spec.segments) * trackWidth(spec);
   return segmentLeft(spec, done - 1) + segmentWidth(spec, done - 1);
 }
 

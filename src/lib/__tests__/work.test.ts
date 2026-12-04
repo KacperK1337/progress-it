@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clickAction, remainingMs, WORK_BLOCK_MS } from '../work';
+import { clickAction, MINUTE_MS, minuteMs } from '../work';
 
 const hours = { id: 'h', unit: 'hours' as const };
 const hours2 = { id: 'h2', unit: 'hours' as const };
@@ -21,11 +21,9 @@ describe('clickAction', () => {
   });
 });
 
-describe('remainingMs', () => {
-  it('counts down from the block length and never goes below zero', () => {
-    expect(WORK_BLOCK_MS).toBe(30 * 60 * 1000);
-    expect(remainingMs(1000, 1000, WORK_BLOCK_MS)).toBe(WORK_BLOCK_MS);
-    expect(remainingMs(1000, 1000 + 60_000, WORK_BLOCK_MS)).toBe(WORK_BLOCK_MS - 60_000);
-    expect(remainingMs(1000, 1000 + WORK_BLOCK_MS + 5, WORK_BLOCK_MS)).toBe(0);
+describe('minuteMs', () => {
+  it('is a real minute unless a dev override is set', () => {
+    expect(MINUTE_MS).toBe(60 * 1000);
+    expect(minuteMs()).toBe(MINUTE_MS);
   });
 });

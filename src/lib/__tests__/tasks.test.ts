@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { barRect, BAR_SPACING, inflate, intersects } from '../layout';
 import { applyDailyEdits, createTask, fillOne, placeBar, startNewDay, titleError, undoOne } from '../tasks';
-import { formatProgress, MAX_ITEMS, toSegments, type DailyTask, type Rect, type Task } from '../types';
+import {
+  formatHours,
+  formatProgress,
+  MAX_ITEMS,
+  segmentsToAmount,
+  toSegments,
+  type DailyTask,
+  type Rect,
+  type Task,
+} from '../types';
 
 const AREA: Rect = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -21,10 +30,10 @@ function make(overrides: Partial<Task> = {}): Task {
 }
 
 describe('toSegments', () => {
-  it('uses one segment per half hour', () => {
-    expect(toSegments('hours', 0.5)).toBe(1);
-    expect(toSegments('hours', 2.5)).toBe(5);
-    expect(toSegments('hours', 8)).toBe(16);
+  it('counts minutes for hours', () => {
+    expect(toSegments('hours', 0.5)).toBe(30);
+    expect(toSegments('hours', 2.5)).toBe(150);
+    expect(toSegments('hours', 8)).toBe(480);
   });
 
   it('uses one segment per time', () => {
@@ -33,8 +42,8 @@ describe('toSegments', () => {
   });
 
   it('clamps out-of-range values', () => {
-    expect(toSegments('hours', 0)).toBe(1);
-    expect(toSegments('hours', 20)).toBe(16);
+    expect(toSegments('hours', 0)).toBe(30);
+    expect(toSegments('hours', 20)).toBe(480);
     expect(toSegments('times', 99)).toBe(10);
   });
 });
@@ -64,7 +73,7 @@ describe('createTask', () => {
     expect('task' in r && r.task).toMatchObject({
       title: 'Learn Rust',
       unit: 'hours',
-      segments: 5,
+      segments: 150,
       done: 0,
       colorIndex: 3,
     });
@@ -243,7 +252,7 @@ describe('startNewDay', () => {
       id: `d${i}`,
       title: `Daily ${i}`,
       unit: 'hours',
-      segments: 16,
+      segments: 480,
     }));
     const r = startNewDay(others, dailies, small);
     expect(r.added.length).toBeGreaterThan(0);
@@ -346,8 +355,34 @@ describe('fill and undo', () => {
 });
 
 describe('formatProgress', () => {
-  it('shows hours and times', () => {
-    expect(formatProgress({ unit: 'hours', segments: 8, done: 3 })).toBe('1.5 / 4 h');
+  it('shows hours with two decimals and times as whole numbers', () => {
+    expect(formatProgress({ unit: 'hours', segments: 90, done: 19 })).toBe('0.32 h / 1.50 h');
+    expect(formatProgress({ unit: 'hours', segments: 240, done: 0 })).toBe('0.00 h / 4.00 h');
+    expect(formatProgress({ unit: 'hours', segments: 480, done: 480 })).toBe('8.00 h / 8.00 h');
     expect(formatProgress({ unit: 'times', segments: 10, done: 3 })).toBe('3 / 10 ×');
+  });
+});
+
+describe('formatHours', () => {
+  it('rounds minutes up to hundredths of an hour', () => {
+    expect(formatHours(0)).toBe('0.00');
+    expect(formatHours(1)).toBe('0.02');
+    expect(formatHours(6)).toBe('0.10');
+    expect(formatHours(19)).toBe('0.32');
+    expect(formatHours(30)).toBe('0.50');
+    expect(formatHours(59)).toBe('0.99');
+    expect(formatHours(60)).toBe('1.00');
+    expect(formatHours(61)).toBe('1.02');
+  });
+
+  it('never shows a bar as finished before it is', () => {
+    for (let m = 1; m < 480; m++) expect(Number(formatHours(m))).toBeGreaterThanOrEqual(m / 60);
+  });
+});
+
+describe('segmentsToAmount', () => {
+  it('turns minutes back into hours', () => {
+    expect(segmentsToAmount('hours', 150)).toBe(2.5);
+    expect(segmentsToAmount('times', 3)).toBe(3);
   });
 });

@@ -95,6 +95,8 @@ pub fn raise(window: &WebviewWindow) {
 }
 
 /// Shows the desktop the way the OS does it. False if this OS has no safe way.
+/// Unused for now, see `overlay::reveal`.
+#[allow(dead_code)]
 pub fn show_desktop() -> bool {
     imp::show_desktop()
 }

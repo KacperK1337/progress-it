@@ -3,7 +3,7 @@ import { toggleDaily, usedItems } from './dailyTasks';
 import { ipc } from './ipc';
 import { reflow } from './layout';
 import { applyDailyEdits, createTask, fillOne, startNewDay, undoOne, type CreateError } from './tasks';
-import { blockMs, remainingMs } from './work';
+import { minuteMs } from './work';
 import { MAX_ITEMS, SAVE_VERSION, TITLE_MAX, type DailyTask, type NewTaskInput, type Rect, type Task } from './types';
 
 const SAVE_DELAY_MS = 300;
@@ -18,15 +18,15 @@ export class TaskStore {
   /** Bars just created, so they fly in from the Add button. */
   fresh = new SvelteSet<string>();
   /**
-   * The hours bar being worked on right now, and when its current block started.
-   * Only one at a time. Not saved: closing the app stops working.
+   * The hours bar being worked on right now. Only one at a time. Not saved: closing the
+   * app stops working.
    */
-  working = $state<{ id: string; startedAt: number } | null>(null);
-  /** Length of one focus block (30 min; shorter in dev when overridden). */
-  readonly blockMs = blockMs();
+  working = $state<{ id: string } | null>(null);
+  /** Length of one minute of work (a real minute; shorter in dev when overridden). */
+  readonly minuteMs = minuteMs();
 
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
-  #blockTimer: ReturnType<typeof setTimeout> | undefined;
+  #minuteTimer: ReturnType<typeof setTimeout> | undefined;
 
   async load(area: Rect) {
     const save = await ipc.loadTasks();
@@ -57,7 +57,7 @@ export class TaskStore {
     return null;
   }
 
-  /** Lights one more segment. Returns true when the task is now complete. */
+  /** Adds one segment (times bar) or one minute (hours bar). Returns true when the task is now complete. */
   fill(id: string): boolean {
     const i = this.#index(id);
     if (i < 0 || this.celebrating.has(id)) return false;
@@ -68,9 +68,10 @@ export class TaskStore {
     return completed;
   }
 
+  /** Takes one segment back from a times bar. Hours bars have no undo. */
   undo(id: string) {
     const i = this.#index(id);
-    if (i < 0 || this.celebrating.has(id) || this.tasks[i].done === 0) return;
+    if (i < 0 || this.celebrating.has(id) || this.tasks[i].unit !== 'times' || this.tasks[i].done === 0) return;
     this.tasks[i] = undoOne(this.tasks[i]);
     this.#scheduleSave();
   }
@@ -144,39 +145,33 @@ export class TaskStore {
     return removed.length - added.length;
   }
 
-  /** Starts a focus block on an hours bar, if nothing else is being worked on. */
+  /** Starts working on an hours bar, if nothing else is being worked on. */
   startWork(id: string) {
     const task = this.tasks.find((t) => t.id === id);
     if (!task || task.unit !== 'hours' || this.working || this.celebrating.has(id)) return;
-    this.working = { id, startedAt: Date.now() };
-    this.#scheduleBlock();
+    this.working = { id };
+    this.#scheduleMinute();
   }
 
-  /** Stops working. The unfinished block is dropped; starting again begins a new one. */
+  /** Stops working. The minute in progress is dropped; starting again begins a new one. */
   stopWork() {
-    clearTimeout(this.#blockTimer);
+    clearTimeout(this.#minuteTimer);
     this.working = null;
   }
 
-  #scheduleBlock() {
-    clearTimeout(this.#blockTimer);
+  #scheduleMinute() {
+    clearTimeout(this.#minuteTimer);
     if (!this.working) return;
-    const wait = remainingMs(this.working.startedAt, Date.now(), this.blockMs);
-    this.#blockTimer = setTimeout(() => this.#blockDone(), wait);
+    this.#minuteTimer = setTimeout(() => this.#minuteDone(), this.minuteMs);
   }
 
-  /** A block finished: add half an hour, bring the bars into view, start the next block. */
-  #blockDone() {
+  /** A minute passed: add it to the bar and start the next one, unless the bar is full. */
+  #minuteDone() {
     const id = this.working?.id;
     if (!id) return;
     const completed = this.fill(id);
-    ipc.revealBars().catch(console.error);
-    if (completed || this.#index(id) < 0) {
-      this.stopWork();
-    } else {
-      this.working = { id, startedAt: Date.now() };
-      this.#scheduleBlock();
-    }
+    if (completed || this.#index(id) < 0) this.stopWork();
+    else this.#scheduleMinute();
   }
 
   #index(id: string) {

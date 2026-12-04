@@ -1,18 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskStore } from '../tasks.svelte';
 import { MAX_ITEMS, TITLE_MAX, type SaveFile, type Task } from '../types';
-import { WORK_BLOCK_MS } from '../work';
+import { MINUTE_MS } from '../work';
 
 const loadTasks = vi.fn<() => Promise<SaveFile>>();
 const saveTasks = vi.fn<(data: SaveFile) => Promise<void>>();
-const revealBars = vi.fn<() => Promise<void>>();
 
 vi.mock('../ipc', () => ({
   inTauri: false,
   ipc: {
     loadTasks: () => loadTasks(),
     saveTasks: (data: SaveFile) => saveTasks(data),
-    revealBars: () => revealBars(),
   },
 }));
 
@@ -48,7 +46,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   loadTasks.mockReset().mockResolvedValue(save());
   saveTasks.mockReset().mockResolvedValue(undefined);
-  revealBars.mockReset().mockResolvedValue(undefined);
   store = new TaskStore();
 });
 
@@ -96,7 +93,7 @@ describe('saving', () => {
   });
 });
 
-describe('focus blocks', () => {
+describe('working on hours bars', () => {
   beforeEach(async () => {
     loadTasks.mockResolvedValue(
       save([
@@ -108,40 +105,60 @@ describe('focus blocks', () => {
     await store.load(AREA);
   });
 
-  it('fills one segment per block and starts the next one', () => {
+  it('adds one minute at a time and keeps going', () => {
     store.startWork('h');
     expect(store.working?.id).toBe('h');
+    expect(find(store, 'h')?.done).toBe(0);
 
-    vi.advanceTimersByTime(WORK_BLOCK_MS);
+    vi.advanceTimersByTime(MINUTE_MS);
     expect(find(store, 'h')?.done).toBe(1);
-    expect(revealBars).toHaveBeenCalledTimes(1);
     expect(store.working?.id).toBe('h');
 
-    vi.advanceTimersByTime(WORK_BLOCK_MS);
+    vi.advanceTimersByTime(MINUTE_MS);
     expect(find(store, 'h')?.done).toBe(2);
   });
 
-  it('stops on the block that finishes the bar', () => {
+  it('saves the progress after each minute', () => {
     store.startWork('h');
-    vi.advanceTimersByTime(3 * WORK_BLOCK_MS);
+    vi.advanceTimersByTime(MINUTE_MS + SAVE_DELAY_MS);
+    const saved = saveTasks.mock.calls.at(-1)?.[0].tasks.find((t) => t.id === 'h');
+    expect(saved?.done).toBe(1);
+  });
+
+  it('stops on the minute that finishes the bar', () => {
+    store.startWork('h');
+    vi.advanceTimersByTime(3 * MINUTE_MS);
 
     expect(store.working).toBeNull();
     expect(store.celebrating.has('h')).toBe(true);
     expect(find(store, 'h')?.done).toBe(3);
 
-    // No further blocks run once work stopped.
-    vi.advanceTimersByTime(5 * WORK_BLOCK_MS);
+    // No further minutes are added once work stopped.
+    vi.advanceTimersByTime(5 * MINUTE_MS);
     expect(find(store, 'h')?.done).toBe(3);
   });
 
-  it('drops the unfinished block when work is stopped', () => {
+  it('keeps every full minute and drops only the one in progress when work is stopped', () => {
     store.startWork('h');
-    vi.advanceTimersByTime(WORK_BLOCK_MS - 1);
+    vi.advanceTimersByTime(MINUTE_MS + MINUTE_MS / 2);
     store.stopWork();
+    expect(find(store, 'h')?.done).toBe(1);
 
-    vi.advanceTimersByTime(5 * WORK_BLOCK_MS);
-    expect(find(store, 'h')?.done).toBe(0);
+    vi.advanceTimersByTime(5 * MINUTE_MS);
+    expect(find(store, 'h')?.done).toBe(1);
     expect(store.working).toBeNull();
+  });
+
+  it('starts a fresh minute when work is started again', () => {
+    store.startWork('h');
+    vi.advanceTimersByTime(MINUTE_MS - 1);
+    store.stopWork();
+    store.startWork('h');
+
+    vi.advanceTimersByTime(MINUTE_MS - 1);
+    expect(find(store, 'h')?.done).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(find(store, 'h')?.done).toBe(1);
   });
 
   it('works on one bar at a time, and only on hours bars', () => {
@@ -159,7 +176,7 @@ describe('focus blocks', () => {
     store.remove('h');
 
     expect(store.working).toBeNull();
-    vi.advanceTimersByTime(5 * WORK_BLOCK_MS);
+    vi.advanceTimersByTime(5 * MINUTE_MS);
     expect(find(store, 'h')).toBeUndefined();
   });
 
@@ -174,7 +191,9 @@ describe('focus blocks', () => {
 
 describe('fill and undo', () => {
   beforeEach(async () => {
-    loadTasks.mockResolvedValue(save([task({ id: 'a', segments: 2 })]));
+    loadTasks.mockResolvedValue(
+      save([task({ id: 'a', unit: 'times', segments: 2 }), task({ id: 'h', title: 'Read', segments: 90, done: 10 })]),
+    );
     await store.load(AREA);
   });
 
@@ -186,7 +205,7 @@ describe('fill and undo', () => {
     // A celebrating bar takes no more clicks.
     expect(store.fill('a')).toBe(false);
     store.undo('a');
-    expect(store.tasks[0].done).toBe(2);
+    expect(find(store, 'a')?.done).toBe(2);
   });
 
   it('ignores unknown ids', () => {
@@ -194,9 +213,17 @@ describe('fill and undo', () => {
     expect(() => store.undo('nope')).not.toThrow();
   });
 
-  it('undo stops at zero', () => {
+  it('undo takes one segment back from a times bar and stops at zero', () => {
+    store.fill('a');
     store.undo('a');
-    expect(store.tasks[0].done).toBe(0);
+    expect(find(store, 'a')?.done).toBe(0);
+    store.undo('a');
+    expect(find(store, 'a')?.done).toBe(0);
+  });
+
+  it('hours bars have no undo', () => {
+    store.undo('h');
+    expect(find(store, 'h')?.done).toBe(10);
   });
 });
 
@@ -256,7 +283,7 @@ describe('daily tasks', () => {
 
     store.startNewDay(AREA);
     expect(store.working?.id).toBe('h');
-    vi.advanceTimersByTime(WORK_BLOCK_MS);
+    vi.advanceTimersByTime(MINUTE_MS);
     expect(find(store, 'h')?.done).toBe(1);
   });
 
@@ -269,7 +296,7 @@ describe('daily tasks', () => {
 
     store.startNewDay(AREA);
     expect(store.working).toBeNull();
-    vi.advanceTimersByTime(WORK_BLOCK_MS);
+    vi.advanceTimersByTime(MINUTE_MS);
     expect(find(store, 'h')?.done).toBe(0);
   });
 
