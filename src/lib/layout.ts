@@ -22,6 +22,9 @@ export const BAR = {
   minWidth: 220,
 } as const;
 
+/** Minutes of an hours bar that make it one `BAR.step` longer. */
+const HOURS_STEP_MINUTES = 30;
+
 /**
  * Text on bars. The font is monospaced (every letter equally wide), so text width can be
  * worked out from the number of letters and the bar always fits its text.
@@ -80,19 +83,17 @@ function textWidth(chars: number, size: number): number {
 
 /**
  * How many steps long the bar is. Times bars have one segment per step. Hours bars have no
- * segments, so they can take part of a step: one step per half hour, e.g. 1.5 for 45 min.
+ * segments, so they can take part of a step: one step per half hour, e.g. 1.5 for 45 m.
  */
 export function barSteps(spec: BarSpec): number {
   if (spec.unit === 'times') return spec.segments;
   return Math.max(1, spec.segments / HOURS_STEP_MINUTES);
 }
 
-/** Minutes of an hours bar that make it one step longer. */
-const HOURS_STEP_MINUTES = 30;
-
-/** Longest progress text the bar will ever show, e.g. "2 h 30 min / 3 h 30 min". */
+/** Longest progress text the bar will ever show, e.g. "2 h 30 m / 3 h 30 m". */
 function longestCount(spec: BarSpec): number {
-  // Hours text is always the same length (bars are at most 8 h), so the full bar is enough.
+  // Hours text is always the same length (minutes have two digits and bars are under 10 h,
+  // see `LIMITS.hours.max`), so the full bar is enough.
   if (spec.unit === 'hours') return formatProgress({ ...spec, done: spec.segments }).length;
   let longest = 0;
   for (let done = 0; done <= spec.segments; done++) {

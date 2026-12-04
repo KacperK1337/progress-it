@@ -57,7 +57,7 @@ export interface NewTaskInput {
 }
 
 export const LIMITS = {
-  hours: { min: 0.25, max: 4, step: 0.25, initial: 3 },
+  hours: { min: 0.25, max: 4, step: 0.25, initial: 0.75 },
   times: { min: 1, max: 10, step: 1, initial: 3 },
 } as const satisfies Record<Unit, { min: number; max: number; step: number; initial: number }>;
 
@@ -92,26 +92,26 @@ export function segmentsToAmount(unit: Unit, count: number): number {
 }
 
 /**
- * Minutes as hours and minutes: 95 is "1 h 35 min". Minutes always have two digits, so the
- * text is the same length for every value up to 9 h 59 min and bars never change size.
+ * Minutes as hours and minutes: 95 is "1 h 35 m". Minutes always have two digits, so the
+ * text is the same length for every value up to 9 h 59 m and bars never change size.
  */
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / MINUTES_PER_HOUR);
   const rest = String(minutes % MINUTES_PER_HOUR).padStart(2, '0');
-  return `${hours} h ${rest} min`;
+  return `${hours} h ${rest} m`;
 }
 
-/** A chosen amount, short: "15 min", "1 h 15 min", "4 h" or "3 ×". */
+/** A chosen amount, short: "15 m", "1 h 15 m", "4 h" or "3 ×". */
 export function formatAmount(unit: Unit, amount: number): string {
   if (unit === 'times') return `${amount} ×`;
   const total = Math.round(amount * MINUTES_PER_HOUR);
   const hours = Math.floor(total / MINUTES_PER_HOUR);
   const minutes = total % MINUTES_PER_HOUR;
-  if (hours === 0) return `${minutes} min`;
-  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+  if (hours === 0) return `${minutes} m`;
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} m`;
 }
 
-/** Short progress text, e.g. "0 h 19 min / 1 h 30 min" or "3 / 10 ×". */
+/** Short progress text, e.g. "0 h 19 m / 1 h 30 m" or "3 / 10 ×". */
 export function formatProgress(task: Pick<Task, 'unit' | 'segments' | 'done'>): string {
   if (task.unit === 'hours') return `${formatDuration(task.done)} / ${formatDuration(task.segments)}`;
   return `${task.done} / ${task.segments} ×`;

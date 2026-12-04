@@ -107,7 +107,7 @@ describe('bar size', () => {
   it('hours bars also fit "Working on: " before the name', () => {
     const s = spec(16, LONGEST, 'hours');
     const t = BAR_TEXT;
-    const chars = t.workPrefix.length + LONGEST.length + '3 h 59 min / 4 h 00 min'.length;
+    const chars = t.workPrefix.length + LONGEST.length + '3 h 59 m / 4 h 00 m'.length;
     expect(firstSegmentWidth(s)).toBeGreaterThanOrEqual(
       chars * t.charWidth * t.labelSize + t.labelGap + 2 * t.labelInset,
     );

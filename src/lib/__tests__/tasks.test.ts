@@ -5,6 +5,7 @@ import {
   formatAmount,
   formatDuration,
   formatProgress,
+  LIMITS,
   MAX_ITEMS,
   segmentsToAmount,
   toSegments,
@@ -358,36 +359,40 @@ describe('fill and undo', () => {
 
 describe('formatProgress', () => {
   it('shows hours as hours and minutes and times as whole numbers', () => {
-    expect(formatProgress({ unit: 'hours', segments: 90, done: 19 })).toBe('0 h 19 min / 1 h 30 min');
-    expect(formatProgress({ unit: 'hours', segments: 240, done: 0 })).toBe('0 h 00 min / 4 h 00 min');
-    expect(formatProgress({ unit: 'hours', segments: 240, done: 240 })).toBe('4 h 00 min / 4 h 00 min');
+    expect(formatProgress({ unit: 'hours', segments: 90, done: 19 })).toBe('0 h 19 m / 1 h 30 m');
+    expect(formatProgress({ unit: 'hours', segments: 240, done: 0 })).toBe('0 h 00 m / 4 h 00 m');
+    expect(formatProgress({ unit: 'hours', segments: 240, done: 240 })).toBe('4 h 00 m / 4 h 00 m');
     expect(formatProgress({ unit: 'times', segments: 10, done: 3 })).toBe('3 / 10 ×');
   });
 });
 
 describe('formatDuration', () => {
   it('splits minutes into hours and two-digit minutes', () => {
-    expect(formatDuration(0)).toBe('0 h 00 min');
-    expect(formatDuration(5)).toBe('0 h 05 min');
-    expect(formatDuration(59)).toBe('0 h 59 min');
-    expect(formatDuration(60)).toBe('1 h 00 min');
-    expect(formatDuration(95)).toBe('1 h 35 min');
-    expect(formatDuration(479)).toBe('7 h 59 min');
+    expect(formatDuration(0)).toBe('0 h 00 m');
+    expect(formatDuration(5)).toBe('0 h 05 m');
+    expect(formatDuration(59)).toBe('0 h 59 m');
+    expect(formatDuration(60)).toBe('1 h 00 m');
+    expect(formatDuration(95)).toBe('1 h 35 m');
+    expect(formatDuration(479)).toBe('7 h 59 m');
   });
 
   it('is the same length for every minute of the longest bar, so bars never resize', () => {
-    for (let m = 0; m <= 240; m++) expect(formatDuration(m)).toHaveLength('0 h 00 min'.length);
+    for (let m = 0; m <= 240; m++) expect(formatDuration(m)).toHaveLength('0 h 00 m'.length);
   });
 });
 
 describe('formatAmount', () => {
   it('shows hours as short hours and minutes', () => {
-    expect(formatAmount('hours', 0.25)).toBe('15 min');
-    expect(formatAmount('hours', 0.75)).toBe('45 min');
+    expect(formatAmount('hours', 0.25)).toBe('15 m');
+    expect(formatAmount('hours', 0.75)).toBe('45 m');
     expect(formatAmount('hours', 1)).toBe('1 h');
-    expect(formatAmount('hours', 1.25)).toBe('1 h 15 min');
+    expect(formatAmount('hours', 1.25)).toBe('1 h 15 m');
     expect(formatAmount('hours', 4)).toBe('4 h');
     expect(formatAmount('times', 3)).toBe('3 ×');
+  });
+
+  it('starts new hours tasks at 45 m', () => {
+    expect(formatAmount('hours', LIMITS.hours.initial)).toBe('45 m');
   });
 });
 
