@@ -1,10 +1,7 @@
 //! The single transparent window that covers the primary monitor.
 
 use serde::Serialize;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::thread;
-use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::hit_test::{Geometry, HitState};
@@ -137,37 +134,9 @@ pub fn work_area(window: &WebviewWindow) -> Option<Rect> {
     })
 }
 
-/// How long bars stay above other apps when the desktop can't be shown.
-const REVEAL_FOR: Duration = Duration::from_secs(5);
-
-static MODAL_OPEN: AtomicBool = AtomicBool::new(false);
-
-/// Brings the bars into view: shows the desktop where the OS allows it, otherwise lifts the
-/// bars above all apps for a few seconds. Clicks still go through to the apps everywhere
-/// except on the bars.
-///
-/// Not used right now: hours bars add progress every minute, so revealing on each one would
-/// be far too much. Kept for the planned notification tooltip (issue #6).
-#[allow(dead_code)]
-pub fn reveal(window: &WebviewWindow) {
-    if platform::show_desktop() {
-        return;
-    }
-    platform::raise(window);
-    let window = window.clone();
-    thread::spawn(move || {
-        thread::sleep(REVEAL_FOR);
-        // An open modal keeps the window raised; closing it lowers the window again.
-        if !MODAL_OPEN.load(Ordering::Relaxed) {
-            platform::set_desktop_layer(&window);
-        }
-    });
-}
-
 /// While the new-task modal is open the window must take keyboard input and sit above
 /// other apps. When it closes, the window goes back to the desktop layer.
 pub fn set_modal_mode(window: &WebviewWindow, open: bool) {
-    MODAL_OPEN.store(open, Ordering::Relaxed);
     if open {
         platform::raise(window);
         let _ = window.set_focus();

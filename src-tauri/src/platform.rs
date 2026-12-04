@@ -43,27 +43,6 @@ mod imp {
             w.setLevel(NSFloatingWindowLevel);
         });
     }
-
-    /// The system "Show Desktop" (same as F11 or the trackpad spread gesture). Our window
-    /// sits on the desktop layer, so it stays visible. No extra permissions needed.
-    pub fn show_desktop() -> bool {
-        let spawned = std::process::Command::new(
-            "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control",
-        )
-        .arg("1")
-        .spawn();
-        match spawned {
-            Ok(mut child) => {
-                // Rust never reaps a dropped `Child`. Wait off the main thread so the
-                // helper doesn't linger as a zombie for the lifetime of the app.
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                true
-            }
-            Err(_) => false,
-        }
-    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -79,11 +58,6 @@ mod imp {
         let _ = window.set_always_on_bottom(false);
         let _ = window.set_always_on_top(true);
     }
-
-    /// No safe "show desktop" here: Windows' and Linux's versions can hide our window too.
-    pub fn show_desktop() -> bool {
-        false
-    }
 }
 
 pub fn set_desktop_layer(window: &WebviewWindow) {
@@ -92,11 +66,4 @@ pub fn set_desktop_layer(window: &WebviewWindow) {
 
 pub fn raise(window: &WebviewWindow) {
     imp::raise(window);
-}
-
-/// Shows the desktop the way the OS does it. False if this OS has no safe way.
-/// Unused for now, see `overlay::reveal`.
-#[allow(dead_code)]
-pub fn show_desktop() -> bool {
-    imp::show_desktop()
 }

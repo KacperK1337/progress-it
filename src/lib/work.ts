@@ -22,6 +22,37 @@ export function minuteMs(): number {
   return MINUTE_MS;
 }
 
+/** When work on a bar started, and how many whole minutes since then were already added. */
+export interface WorkClock {
+  startedAt: number;
+  counted: number;
+}
+
+/**
+ * A tick later than this many minutes means the computer slept, which isn't work. Smaller
+ * delays are normal: the overlay sits behind other windows and its timers get slowed down.
+ */
+export const MAX_CATCH_UP_MINUTES = 5;
+
+/**
+ * Minutes to add on a timer tick at `now`, and the clock to keep. Minutes are measured from
+ * `startedAt`, so a late tick still adds every whole minute it missed and the time doesn't
+ * drift. After a sleep (see `MAX_CATCH_UP_MINUTES`) nothing is added; the next minute
+ * starts at `now`, so the minute in progress is dropped, like when work is stopped.
+ */
+export function tickClock(clock: WorkClock, now: number, minute: number): { add: number; clock: WorkClock } {
+  const due = Math.floor((now - clock.startedAt) / minute) - clock.counted;
+  if (due <= 0) return { add: 0, clock };
+  if (due > MAX_CATCH_UP_MINUTES)
+    return { add: 0, clock: { startedAt: now - clock.counted * minute, counted: clock.counted } };
+  return { add: due, clock: { startedAt: clock.startedAt, counted: clock.counted + due } };
+}
+
+/** Time until the next whole minute on the clock, never below zero. */
+export function nextTickMs(clock: WorkClock, now: number, minute: number): number {
+  return Math.max(0, clock.startedAt + (clock.counted + 1) * minute - now);
+}
+
 export type ClickAction = 'fill' | 'start' | 'stop' | 'locked';
 
 /**

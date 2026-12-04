@@ -3,7 +3,7 @@ import { toggleDaily, usedItems } from './dailyTasks';
 import { ipc } from './ipc';
 import { reflow } from './layout';
 import { applyDailyEdits, createTask, fillOne, startNewDay, undoOne, type CreateError } from './tasks';
-import { minuteMs } from './work';
+import { minuteMs, nextTickMs, tickClock, type WorkClock } from './work';
 import { MAX_ITEMS, SAVE_VERSION, TITLE_MAX, type DailyTask, type NewTaskInput, type Rect, type Task } from './types';
 
 const SAVE_DELAY_MS = 300;
@@ -18,10 +18,10 @@ export class TaskStore {
   /** Bars just created, so they fly in from the Add button. */
   fresh = new SvelteSet<string>();
   /**
-   * The hours bar being worked on right now. Only one at a time. Not saved: closing the
-   * app stops working.
+   * The hours bar being worked on right now, and its clock. Only one at a time. Not saved:
+   * closing the app stops working.
    */
-  working = $state<{ id: string } | null>(null);
+  working = $state<({ id: string } & WorkClock) | null>(null);
   /** Length of one minute of work (a real minute; shorter in dev when overridden). */
   readonly minuteMs = minuteMs();
 
@@ -149,7 +149,7 @@ export class TaskStore {
   startWork(id: string) {
     const task = this.tasks.find((t) => t.id === id);
     if (!task || task.unit !== 'hours' || this.working || this.celebrating.has(id)) return;
-    this.working = { id };
+    this.working = { id, startedAt: Date.now(), counted: 0 };
     this.#scheduleMinute();
   }
 
@@ -162,16 +162,26 @@ export class TaskStore {
   #scheduleMinute() {
     clearTimeout(this.#minuteTimer);
     if (!this.working) return;
-    this.#minuteTimer = setTimeout(() => this.#minuteDone(), this.minuteMs);
+    const wait = nextTickMs(this.working, Date.now(), this.minuteMs);
+    this.#minuteTimer = setTimeout(() => this.#minuteDone(), wait);
   }
 
-  /** A minute passed: add it to the bar and start the next one, unless the bar is full. */
+  /**
+   * A minute passed: add it (and any the timer missed by firing late) to the bar, then wait
+   * for the next one, unless the bar is full.
+   */
   #minuteDone() {
-    const id = this.working?.id;
-    if (!id) return;
-    const completed = this.fill(id);
-    if (completed || this.#index(id) < 0) this.stopWork();
-    else this.#scheduleMinute();
+    const w = this.working;
+    if (!w) return;
+    const { add, clock } = tickClock(w, Date.now(), this.minuteMs);
+    this.working = { id: w.id, ...clock };
+    for (let n = 0; n < add; n++) {
+      if (this.fill(w.id) || this.#index(w.id) < 0) {
+        this.stopWork();
+        return;
+      }
+    }
+    this.#scheduleMinute();
   }
 
   #index(id: string) {

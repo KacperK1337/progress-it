@@ -8,6 +8,7 @@
     barRect,
     barSize,
     center,
+    firstSegmentWidth,
     litWidth,
     segmentLeft,
     segmentWidth,
@@ -66,8 +67,10 @@
   const lit = $derived(litWidth(task, task.done));
   // The done block grows and shrinks smoothly; its outline follows along.
   const litAnim = Tween.of(() => lit, { duration: 300, easing: cubicOut });
-  // The glowing outline wraps the done part.
-  const outlineAnim = Tween.of(() => lit, { duration: 300, easing: cubicOut });
+  // The glowing outline wraps the done part. While working it wraps at least the label's
+  // space too, so the pulse shows from the first second, even on an empty bar.
+  const outlined = $derived(working ? Math.max(lit, firstSegmentWidth(task)) : lit);
+  const outlineAnim = Tween.of(() => outlined, { duration: 300, easing: cubicOut });
 
   // The label's right edge follows the end of the lit part, but never goes past the start.
   let labelWidth = $state(0);
@@ -368,7 +371,8 @@
     opacity: 0.85;
   }
 
-  /* Outline around the done part, one frame wide, in a lighter shade of the bar color. */
+  /* Outline around the done part (and, while working, at least the label's space), one
+     frame wide, in a lighter shade of the bar color. A ring, so the track inside shows. */
   .outline {
     position: absolute;
     z-index: 160;

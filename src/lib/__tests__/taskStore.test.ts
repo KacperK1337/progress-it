@@ -44,6 +44,8 @@ let store: TaskStore;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // A dev override of the minute length must not leak into the tests.
+  vi.stubEnv('VITE_MINUTE_MS', '');
   loadTasks.mockReset().mockResolvedValue(save());
   saveTasks.mockReset().mockResolvedValue(undefined);
   store = new TaskStore();
@@ -52,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   store.stopWork();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 describe('load', () => {
@@ -159,6 +162,42 @@ describe('working on hours bars', () => {
     expect(find(store, 'h')?.done).toBe(0);
     vi.advanceTimersByTime(1);
     expect(find(store, 'h')?.done).toBe(1);
+  });
+
+  it('adds the minutes a late timer missed, so the time does not drift', () => {
+    store.startWork('h2');
+    // The clock moves 2 minutes on while the timer is held back (as in a hidden window).
+    vi.setSystemTime(Date.now() + 2 * MINUTE_MS);
+    vi.advanceTimersByTime(MINUTE_MS);
+    expect(find(store, 'h2')?.done).toBe(3);
+
+    // The next minute is on the original grid.
+    vi.advanceTimersByTime(MINUTE_MS);
+    expect(find(store, 'h2')?.done).toBe(4);
+  });
+
+  it('stops on the bar being full when a late timer catches up', () => {
+    store.startWork('h');
+    vi.setSystemTime(Date.now() + 4 * MINUTE_MS);
+    vi.advanceTimersByTime(MINUTE_MS);
+
+    expect(find(store, 'h')?.done).toBe(3);
+    expect(store.working).toBeNull();
+    expect(store.celebrating.has('h')).toBe(true);
+  });
+
+  it('does not count the time the computer slept', () => {
+    store.startWork('h2');
+    vi.advanceTimersByTime(MINUTE_MS);
+    expect(find(store, 'h2')?.done).toBe(1);
+
+    vi.setSystemTime(Date.now() + 60 * MINUTE_MS);
+    vi.advanceTimersByTime(MINUTE_MS);
+    expect(find(store, 'h2')?.done).toBe(1);
+    expect(store.working?.id).toBe('h2');
+
+    vi.advanceTimersByTime(MINUTE_MS);
+    expect(find(store, 'h2')?.done).toBe(2);
   });
 
   it('works on one bar at a time, and only on hours bars', () => {

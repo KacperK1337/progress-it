@@ -27,6 +27,7 @@ When a bar is full it glows, says _"&lt;task&gt; is done!"_ and disappears.
 - **Click** an hours bar to start working on it. It shows _"Working on: …"_ and its outline pulses.
 - Every **minute** is added to the bar, which fills smoothly from left to right. The bar shows
   your time as hours with two decimals, rounded up, e.g. `0.32 h / 1.50 h` after 19 minutes.
+  Time while the computer sleeps doesn't count.
 - **Click** the bar again to stop. Every full minute is already counted, so you can stop
   and come back any time; only the minute in progress (less than 1 minute) is lost.
 - Only **one** task can be worked on at a time; the other bars are locked until you stop.
