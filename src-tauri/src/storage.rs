@@ -9,15 +9,26 @@ pub const SAVE_VERSION: u32 = 2;
 /// Most bars on screen, and most daily tasks. Mirrors `MAX_ITEMS` in src/lib/types.ts;
 /// change both together.
 pub const MAX_ITEMS: usize = 20;
-/// Longest bar. Mirrors the widest `LIMITS` entry in src/lib/types.ts (8 h at one
-/// segment per half hour); change both together.
-const MAX_SEGMENTS: u32 = 16;
+/// Longest bars. Mirror the widest `LIMITS` entries in src/lib/types.ts (hours bars count
+/// minutes, so 4 h is 240); change both together.
+const MAX_HOURS_SEGMENTS: u32 = 4 * 60;
+const MAX_TIMES_SEGMENTS: u32 = 10;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Unit {
     Hours,
     Times,
+}
+
+impl Unit {
+    /// Most segments a bar of this type can have.
+    fn max_segments(self) -> u32 {
+        match self {
+            Unit::Hours => MAX_HOURS_SEGMENTS,
+            Unit::Times => MAX_TIMES_SEGMENTS,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -119,21 +130,26 @@ fn sanitize(mut save: SaveFile) -> SaveFile {
     let mut seen = std::collections::HashSet::new();
     // Finished first, so a bar that is on its way out doesn't claim its name.
     save.tasks
-        .retain(|t| t.done < t.segments && usable(&t.title, t.segments, &mut seen));
+        .retain(|t| t.done < t.segments && usable(&t.title, t.unit, t.segments, &mut seen));
     save.tasks.truncate(MAX_ITEMS);
 
     let mut seen = std::collections::HashSet::new();
     save.daily_tasks
-        .retain(|d| usable(&d.title, d.segments, &mut seen));
+        .retain(|d| usable(&d.title, d.unit, d.segments, &mut seen));
     save.daily_tasks.truncate(MAX_ITEMS);
     save
 }
 
 /// True for a named, sized item whose name hasn't been seen yet. Names are compared
 /// trimmed and lowercased, like `sameName` in src/lib/types.ts.
-fn usable(title: &str, segments: u32, seen: &mut std::collections::HashSet<String>) -> bool {
+fn usable(
+    title: &str,
+    unit: Unit,
+    segments: u32,
+    seen: &mut std::collections::HashSet<String>,
+) -> bool {
     let name = title.trim().to_lowercase();
-    !name.is_empty() && segments > 0 && segments <= MAX_SEGMENTS && seen.insert(name)
+    !name.is_empty() && segments > 0 && segments <= unit.max_segments() && seen.insert(name)
 }
 
 /// Writes to a temp file next to the target, then renames it over the target,
@@ -307,13 +323,42 @@ mod tests {
                 task("ok", 4, 3),
                 task("finished", 4, 4),
                 task("empty", 0, 0),
-                task("huge", 40, 0),
+                task("huge", 241, 0),
             ],
             daily_tasks: vec![],
         };
         storage.save(&save).unwrap();
         let ids: Vec<_> = storage.load().tasks.into_iter().map(|t| t.id).collect();
         assert_eq!(ids, vec!["ok"]);
+    }
+
+    #[test]
+    fn hours_bars_count_minutes_and_times_bars_count_segments() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = Storage::new(dir.path().join("tasks.json"));
+        let mut long_times = named_task("long-times", "Many", 11, 0);
+        long_times.unit = Unit::Times;
+        let mut ten_times = named_task("ten-times", "Ten", 10, 0);
+        ten_times.unit = Unit::Times;
+        let mut long_daily = daily_task("d-long", "Long daily");
+        long_daily.unit = Unit::Times;
+        long_daily.segments = 11;
+        let save = SaveFile {
+            version: SAVE_VERSION,
+            tasks: vec![
+                named_task("four-hours", "Deep work", 240, 239),
+                named_task("too-long", "Too long", 241, 0),
+                long_times,
+                ten_times,
+            ],
+            daily_tasks: vec![long_daily, daily_task("d-ok", "Gym")],
+        };
+        storage.save(&save).unwrap();
+        let loaded = storage.load();
+        let ids: Vec<_> = loaded.tasks.into_iter().map(|t| t.id).collect();
+        assert_eq!(ids, vec!["four-hours", "ten-times"]);
+        let daily: Vec<_> = loaded.daily_tasks.into_iter().map(|d| d.id).collect();
+        assert_eq!(daily, vec!["d-ok"]);
     }
 
     #[test]

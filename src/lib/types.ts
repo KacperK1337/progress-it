@@ -4,9 +4,9 @@ export interface Task {
   id: string;
   title: string;
   unit: Unit;
-  /** Number of small rectangles. Hours: one per 0.5 h. Times: one per time. */
+  /** Hours: length in minutes (the bar is one smooth fill). Times: number of small rectangles. */
   segments: number;
-  /** How many segments are lit. */
+  /** Hours: minutes logged. Times: how many segments are lit. */
   done: number;
   colorIndex: number;
   /** Top-left corner in logical px, relative to the overlay window. */
@@ -51,13 +51,13 @@ export interface Point {
 export interface NewTaskInput {
   title: string;
   unit: Unit;
-  /** Hours (0.5 steps) or times, depending on `unit`. */
+  /** Hours (0.25 steps, so 15 minutes) or times, depending on `unit`. */
   amount: number;
   colorIndex: number;
 }
 
 export const LIMITS = {
-  hours: { min: 0.5, max: 8, step: 0.5, initial: 3 },
+  hours: { min: 0.25, max: 4, step: 0.25, initial: 0.75 },
   times: { min: 1, max: 10, step: 1, initial: 3 },
 } as const satisfies Record<Unit, { min: number; max: number; step: number; initial: number }>;
 
@@ -77,24 +77,42 @@ export function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+export const MINUTES_PER_HOUR = 60;
+
+/** Hours bars count minutes, times bars count segments. */
 export function toSegments(unit: Unit, amount: number): number {
   const { min, max } = LIMITS[unit];
   const clamped = Math.min(max, Math.max(min, amount));
-  return unit === 'hours' ? Math.round(clamped * 2) : Math.round(clamped);
+  return unit === 'hours' ? Math.round(clamped * MINUTES_PER_HOUR) : Math.round(clamped);
 }
 
 /** Value of `count` segments in the task's own unit. */
 export function segmentsToAmount(unit: Unit, count: number): number {
-  return unit === 'hours' ? count / 2 : count;
+  return unit === 'hours' ? count / MINUTES_PER_HOUR : count;
 }
 
+/**
+ * Minutes as hours and minutes: 95 is "1 h 35 m". Minutes always have two digits, so the
+ * text is the same length for every value up to 9 h 59 m and bars never change size.
+ */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const rest = String(minutes % MINUTES_PER_HOUR).padStart(2, '0');
+  return `${hours} h ${rest} m`;
+}
+
+/** A chosen amount, short: "15 m", "1 h 15 m", "4 h" or "3 ×". */
 export function formatAmount(unit: Unit, amount: number): string {
-  return unit === 'hours' ? `${amount} h` : `${amount} ×`;
+  if (unit === 'times') return `${amount} ×`;
+  const total = Math.round(amount * MINUTES_PER_HOUR);
+  const hours = Math.floor(total / MINUTES_PER_HOUR);
+  const minutes = total % MINUTES_PER_HOUR;
+  if (hours === 0) return `${minutes} m`;
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} m`;
 }
 
-/** Short progress text, e.g. "1.5 / 4 h" or "3 / 10 ×". */
+/** Short progress text, e.g. "0 h 19 m / 1 h 30 m" or "3 / 10 ×". */
 export function formatProgress(task: Pick<Task, 'unit' | 'segments' | 'done'>): string {
-  const done = segmentsToAmount(task.unit, task.done);
-  const total = segmentsToAmount(task.unit, task.segments);
-  return task.unit === 'hours' ? `${done} / ${total} h` : `${done} / ${total} ×`;
+  if (task.unit === 'hours') return `${formatDuration(task.done)} / ${formatDuration(task.segments)}`;
+  return `${task.done} / ${task.segments} ×`;
 }

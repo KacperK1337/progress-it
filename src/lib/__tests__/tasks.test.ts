@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { barRect, BAR_SPACING, inflate, intersects } from '../layout';
 import { applyDailyEdits, createTask, fillOne, placeBar, startNewDay, titleError, undoOne } from '../tasks';
-import { formatProgress, MAX_ITEMS, toSegments, type DailyTask, type Rect, type Task } from '../types';
+import {
+  formatAmount,
+  formatDuration,
+  formatProgress,
+  LIMITS,
+  MAX_ITEMS,
+  segmentsToAmount,
+  toSegments,
+  type DailyTask,
+  type Rect,
+  type Task,
+} from '../types';
 
 const AREA: Rect = { x: 0, y: 0, w: 1440, h: 900 };
 
@@ -21,10 +32,11 @@ function make(overrides: Partial<Task> = {}): Task {
 }
 
 describe('toSegments', () => {
-  it('uses one segment per half hour', () => {
-    expect(toSegments('hours', 0.5)).toBe(1);
-    expect(toSegments('hours', 2.5)).toBe(5);
-    expect(toSegments('hours', 8)).toBe(16);
+  it('counts minutes for hours', () => {
+    expect(toSegments('hours', 0.25)).toBe(15);
+    expect(toSegments('hours', 0.75)).toBe(45);
+    expect(toSegments('hours', 2.5)).toBe(150);
+    expect(toSegments('hours', 4)).toBe(240);
   });
 
   it('uses one segment per time', () => {
@@ -33,8 +45,8 @@ describe('toSegments', () => {
   });
 
   it('clamps out-of-range values', () => {
-    expect(toSegments('hours', 0)).toBe(1);
-    expect(toSegments('hours', 20)).toBe(16);
+    expect(toSegments('hours', 0)).toBe(15);
+    expect(toSegments('hours', 8)).toBe(240);
     expect(toSegments('times', 99)).toBe(10);
   });
 });
@@ -64,7 +76,7 @@ describe('createTask', () => {
     expect('task' in r && r.task).toMatchObject({
       title: 'Learn Rust',
       unit: 'hours',
-      segments: 5,
+      segments: 150,
       done: 0,
       colorIndex: 3,
     });
@@ -243,7 +255,7 @@ describe('startNewDay', () => {
       id: `d${i}`,
       title: `Daily ${i}`,
       unit: 'hours',
-      segments: 16,
+      segments: 240,
     }));
     const r = startNewDay(others, dailies, small);
     expect(r.added.length).toBeGreaterThan(0);
@@ -346,8 +358,47 @@ describe('fill and undo', () => {
 });
 
 describe('formatProgress', () => {
-  it('shows hours and times', () => {
-    expect(formatProgress({ unit: 'hours', segments: 8, done: 3 })).toBe('1.5 / 4 h');
+  it('shows hours as hours and minutes and times as whole numbers', () => {
+    expect(formatProgress({ unit: 'hours', segments: 90, done: 19 })).toBe('0 h 19 m / 1 h 30 m');
+    expect(formatProgress({ unit: 'hours', segments: 240, done: 0 })).toBe('0 h 00 m / 4 h 00 m');
+    expect(formatProgress({ unit: 'hours', segments: 240, done: 240 })).toBe('4 h 00 m / 4 h 00 m');
     expect(formatProgress({ unit: 'times', segments: 10, done: 3 })).toBe('3 / 10 ×');
+  });
+});
+
+describe('formatDuration', () => {
+  it('splits minutes into hours and two-digit minutes', () => {
+    expect(formatDuration(0)).toBe('0 h 00 m');
+    expect(formatDuration(5)).toBe('0 h 05 m');
+    expect(formatDuration(59)).toBe('0 h 59 m');
+    expect(formatDuration(60)).toBe('1 h 00 m');
+    expect(formatDuration(95)).toBe('1 h 35 m');
+    expect(formatDuration(479)).toBe('7 h 59 m');
+  });
+
+  it('is the same length for every minute of the longest bar, so bars never resize', () => {
+    for (let m = 0; m <= 240; m++) expect(formatDuration(m)).toHaveLength('0 h 00 m'.length);
+  });
+});
+
+describe('formatAmount', () => {
+  it('shows hours as short hours and minutes', () => {
+    expect(formatAmount('hours', 0.25)).toBe('15 m');
+    expect(formatAmount('hours', 0.75)).toBe('45 m');
+    expect(formatAmount('hours', 1)).toBe('1 h');
+    expect(formatAmount('hours', 1.25)).toBe('1 h 15 m');
+    expect(formatAmount('hours', 4)).toBe('4 h');
+    expect(formatAmount('times', 3)).toBe('3 ×');
+  });
+
+  it('starts new hours tasks at 45 m', () => {
+    expect(formatAmount('hours', LIMITS.hours.initial)).toBe('45 m');
+  });
+});
+
+describe('segmentsToAmount', () => {
+  it('turns minutes back into hours', () => {
+    expect(segmentsToAmount('hours', 150)).toBe(2.5);
+    expect(segmentsToAmount('times', 3)).toBe(3);
   });
 });

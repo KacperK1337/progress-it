@@ -1,25 +1,56 @@
-// Focus blocks: hour-based bars are "worked on" with a timer instead of clicked up.
+// Focus time: hour-based bars are "worked on" with a timer instead of clicked up.
 import type { Task } from './types';
 
-/** One block of focused work fills one half-hour segment. */
-export const WORK_BLOCK_MS = 30 * 60 * 1000;
+/** Every minute of focused work adds one minute to an hours bar. */
+export const MINUTE_MS = 60 * 1000;
 
 /**
- * Dev builds can shorten blocks for testing: start with `VITE_BLOCK_MS=10000 npm run tauri dev`,
- * or set localStorage "progress-it:block-ms" in the browser preview.
+ * Dev builds can shorten the minute for testing: start with `VITE_MINUTE_MS=1000 npm run tauri dev`,
+ * or set localStorage "progress-it:minute-ms" in the browser preview.
  */
-export function blockMs(): number {
+export function minuteMs(): number {
   if (import.meta.env.DEV) {
-    const fromEnv = Number(import.meta.env.VITE_BLOCK_MS);
+    const fromEnv = Number(import.meta.env.VITE_MINUTE_MS);
     if (fromEnv > 0) return fromEnv;
     try {
-      const override = Number(localStorage.getItem('progress-it:block-ms'));
+      const override = Number(localStorage.getItem('progress-it:minute-ms'));
       if (override > 0) return override;
     } catch {
       // No storage: use the real length.
     }
   }
-  return WORK_BLOCK_MS;
+  return MINUTE_MS;
+}
+
+/** When work on a bar started, and how many whole minutes since then were already added. */
+export interface WorkClock {
+  startedAt: number;
+  counted: number;
+}
+
+/**
+ * A tick later than this many minutes means the computer slept, which isn't work. Smaller
+ * delays are normal: the overlay sits behind other windows and its timers get slowed down.
+ */
+export const MAX_CATCH_UP_MINUTES = 5;
+
+/**
+ * Minutes to add on a timer tick at `now`, and the clock to keep. Minutes are measured from
+ * `startedAt`, so a late tick still adds every whole minute it missed and the time doesn't
+ * drift. After a sleep (see `MAX_CATCH_UP_MINUTES`) nothing is added; the next minute
+ * starts at `now`, so the minute in progress is dropped, like when work is stopped.
+ */
+export function tickClock(clock: WorkClock, now: number, minute: number): { add: number; clock: WorkClock } {
+  const due = Math.floor((now - clock.startedAt) / minute) - clock.counted;
+  if (due <= 0) return { add: 0, clock };
+  if (due > MAX_CATCH_UP_MINUTES)
+    return { add: 0, clock: { startedAt: now - clock.counted * minute, counted: clock.counted } };
+  return { add: due, clock: { startedAt: clock.startedAt, counted: clock.counted + due } };
+}
+
+/** Time until the next whole minute on the clock, never below zero. */
+export function nextTickMs(clock: WorkClock, now: number, minute: number): number {
+  return Math.max(0, clock.startedAt + (clock.counted + 1) * minute - now);
 }
 
 export type ClickAction = 'fill' | 'start' | 'stop' | 'locked';
@@ -34,9 +65,4 @@ export function clickAction(task: Pick<Task, 'id' | 'unit'>, workingId: string |
   if (workingId !== null && workingId !== task.id) return 'locked';
   if (task.unit === 'times') return 'fill';
   return workingId === task.id ? 'stop' : 'start';
-}
-
-/** Time left in the current block, never below zero. */
-export function remainingMs(startedAt: number, now: number, block: number): number {
-  return Math.max(0, startedAt + block - now);
 }

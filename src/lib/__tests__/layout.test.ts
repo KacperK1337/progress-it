@@ -5,6 +5,7 @@ import {
   BAR_SPACING,
   barRect,
   barSize,
+  barSteps,
   barWidth,
   blockedRects,
   EDGE_MARGIN,
@@ -20,13 +21,19 @@ import {
   segmentLeft,
   segmentWidth,
   seededRandom,
+  trackWidth,
   type BarSpec,
 } from '../layout';
 import { formatProgress, TITLE_MAX, type Rect, type Unit } from '../types';
 
 const AREA: Rect = { x: 0, y: 25, w: 1440, h: 875 };
 
-const spec = (segments: number, title = 'Task', unit: Unit = 'hours'): BarSpec => ({ title, unit, segments });
+/** A bar `steps` long: that many 15 minutes (the hours picker's step) or segments (times). */
+const spec = (steps: number, title = 'Task', unit: Unit = 'hours'): BarSpec => ({
+  title,
+  unit,
+  segments: unit === 'hours' ? steps * 15 : steps,
+});
 const LONGEST = 'W'.repeat(TITLE_MAX);
 
 describe('bar size', () => {
@@ -39,10 +46,20 @@ describe('bar size', () => {
     expect(barWidth(spec(10))).toBeGreaterThan(barWidth(spec(3)));
   });
 
+  it('hours bars are one step long per half hour, and can take part of a step', () => {
+    expect(barSteps(spec(4))).toBe(2);
+    expect(barSteps({ title: 'Task', unit: 'hours', segments: 15 })).toBe(1);
+    expect(barSteps({ title: 'Task', unit: 'hours', segments: 45 })).toBe(1.5);
+    expect(barSteps({ title: 'Task', unit: 'hours', segments: 240 })).toBe(8);
+    expect(barSteps(spec(5, 'Task', 'times'))).toBe(5);
+    expect(barWidth(spec(6))).toBeGreaterThan(barWidth(spec(3)));
+    expect(trackWidth(spec(6))).toBe(barWidth(spec(6)) - 2 * BAR.padding);
+  });
+
   it('overlapping segments fill the inner width exactly', () => {
     for (const title of ['a', 'Learn Java', LONGEST]) {
       for (let n = 1; n <= 16; n++) {
-        const s = spec(n, title);
+        const s = spec(n, title, 'times');
         const inner = barWidth(s) - 2 * BAR.padding;
         expect(segmentLeft(s, n - 1) + segmentWidth(s, n - 1)).toBeCloseTo(inner);
         expect(litWidth(s, n)).toBeCloseTo(inner);
@@ -50,8 +67,22 @@ describe('bar size', () => {
         for (let i = 1; i < n; i++) expect(segmentWidth(s, i) - BAR.overlap).toBeGreaterThan(2 * BAR.segmentRadius);
       }
     }
-    expect(segmentLeft(spec(4), 0)).toBe(0);
-    expect(litWidth(spec(4), 0)).toBe(0);
+    expect(segmentLeft(spec(4, 'Task', 'times'), 0)).toBe(0);
+    expect(litWidth(spec(4, 'Task', 'times'), 0)).toBe(0);
+  });
+
+  it('hours bars fill in proportion to the minutes done', () => {
+    const s = spec(6, 'Learn Java');
+    const track = trackWidth(s);
+    expect(litWidth(s, 0)).toBe(0);
+    expect(s.segments).toBe(90);
+    expect(litWidth(s, 1)).toBeCloseTo(track / 90);
+    expect(litWidth(s, 45)).toBeCloseTo(track / 2);
+    expect(litWidth(s, 90)).toBeCloseTo(track);
+    // Never past the end of the bar.
+    expect(litWidth(s, 999)).toBeCloseTo(track);
+    // Each minute adds the same width.
+    expect(litWidth(s, 31) - litWidth(s, 30)).toBeCloseTo(litWidth(s, 2) - litWidth(s, 1));
   });
 
   it('first segment always fits the name and the longest progress text', () => {
@@ -76,7 +107,7 @@ describe('bar size', () => {
   it('hours bars also fit "Working on: " before the name', () => {
     const s = spec(16, LONGEST, 'hours');
     const t = BAR_TEXT;
-    const chars = t.workPrefix.length + LONGEST.length + '7.5 / 8 h'.length;
+    const chars = t.workPrefix.length + LONGEST.length + '3 h 59 m / 4 h 00 m'.length;
     expect(firstSegmentWidth(s)).toBeGreaterThanOrEqual(
       chars * t.charWidth * t.labelSize + t.labelGap + 2 * t.labelInset,
     );

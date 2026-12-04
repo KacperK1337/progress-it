@@ -59,11 +59,6 @@ export const ipc = {
     if (inTauri) return call('set_modal_mode', { open });
   },
 
-  /** Brings the bars into view (shows the desktop, or lifts them above apps for a moment). */
-  async revealBars(): Promise<void> {
-    if (inTauri) return call('reveal_bars');
-  },
-
   async onRegionHover(cb: (id: string | null) => void): Promise<() => void> {
     if (inTauri) return on<string | null>('region-hover', cb);
     return () => {};
